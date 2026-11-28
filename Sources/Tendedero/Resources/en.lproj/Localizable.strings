@@ -2252,6 +2252,6 @@
 "Could not add the time stamp to the recording." = "Could not add the time stamp to the recording.";
 "From %@" = "From %@";
 "Open Page" = "Open Page";
-"The page open in the browser the screenshot shows, as it was taken, as Snapfly read it (not signed):" = "The page open in the browser the screenshot shows, as it was taken, as Snapfly read it (not signed):";
+"The page open in the browser the screenshot shows, when it was taken, as Snapfly read it (not signed):" = "The page open in the browser the screenshot shows, when it was taken, as Snapfly read it (not signed):";
 "The pages open in the browser the recording shows, each from when it was opened, as Snapfly read them (not signed):" = "The pages open in the browser the recording shows, each from when it was opened, as Snapfly read them (not signed):";
 "The screenshot with the time stamp Snapfly drew on it (not signed):" = "The screenshot with the time stamp Snapfly drew on it (not signed):";

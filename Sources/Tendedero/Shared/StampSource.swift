@@ -51,8 +51,9 @@ enum StampSource {
         return screen.map { $0.intersects(front.bounds) } ?? true
     }
 
-    /// A place counted from the bottom left of the main screen, as AppKit
-    /// counts, as the window server counts it: from the top left.
+    /// Turns a place counted from the bottom left of the main screen, as
+    /// AppKit counts, into one counted from the top left, as the window
+    /// server counts.
     static func fromTop(_ rect: CGRect, mainHeight: CGFloat) -> CGRect {
         CGRect(x: rect.minX, y: mainHeight - rect.maxY, width: rect.width, height: rect.height)
     }

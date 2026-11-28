@@ -2250,6 +2250,6 @@
 "Could not add the time stamp to the recording." = "Der Zeitstempel konnte der Aufnahme nicht hinzugefügt werden.";
 "From %@" = "Ab %@";
 "Open Page" = "Seite öffnen";
-"The page open in the browser the screenshot shows, as it was taken, as Snapfly read it (not signed):" = "Die Seite, die beim Bildschirmfoto im Browser offen war, den es zeigt, wie Snapfly sie gelesen hat (nicht signiert):";
-"The pages open in the browser the recording shows, each from when it was opened, as Snapfly read them (not signed):" = "Die Seiten, die im Browser offen waren, den die Aufnahme zeigt, jede ab dem Moment, in dem sie geöffnet wurde, wie Snapfly sie gelesen hat (nicht signiert):";
+"The page open in the browser the screenshot shows, when it was taken, as Snapfly read it (not signed):" = "Die Seite, die beim Aufnehmen in dem Browser offen war, den das Bildschirmfoto zeigt, wie Snapfly sie gelesen hat (nicht signiert):";
+"The pages open in the browser the recording shows, each from when it was opened, as Snapfly read them (not signed):" = "Die Seiten, die in dem Browser offen waren, den die Aufnahme zeigt, jede ab dem Moment, in dem sie geöffnet wurde, wie Snapfly sie gelesen hat (nicht signiert):";
 "The screenshot with the time stamp Snapfly drew on it (not signed):" = "Das Bildschirmfoto mit dem Zeitstempel, den Snapfly darauf gezeichnet hat (nicht signiert):";

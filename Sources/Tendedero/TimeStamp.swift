@@ -27,7 +27,7 @@ enum TimeStamp {
         /// By the atomic clock when `atomic`, by the Mac's clock otherwise.
         var taken: Date
         var atomic: Bool
-        /// The page open in the browser in front, if it was a website, by its
+        /// The page open in the browser the screenshot shows, if it was a website, by its
         /// whole address (`StampSite`); one kept from before may hold its
         /// host alone.
         var page: String?

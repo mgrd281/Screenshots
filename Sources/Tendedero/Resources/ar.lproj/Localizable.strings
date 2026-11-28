@@ -2250,6 +2250,6 @@
 "Could not add the time stamp to the recording." = "تعذّرت إضافة ختم الوقت إلى التسجيل.";
 "From %@" = "من %@";
 "Open Page" = "فتح الصفحة";
-"The page open in the browser the screenshot shows, as it was taken, as Snapfly read it (not signed):" = "الصفحة التي كانت مفتوحة في المتصفح الظاهر في الصورة لحظة التقاطها، كما قرأها Snapfly (غير موقَّعة):";
+"The page open in the browser the screenshot shows, when it was taken, as Snapfly read it (not signed):" = "الصفحة التي كانت مفتوحة في المتصفح الظاهر في الصورة لحظة التقاطها، كما قرأها Snapfly (غير موقَّعة):";
 "The pages open in the browser the recording shows, each from when it was opened, as Snapfly read them (not signed):" = "الصفحات التي كانت مفتوحة في المتصفح الظاهر في التسجيل، كلٌّ منها منذ لحظة فتحها، كما قرأها Snapfly (غير موقَّعة):";
 "The screenshot with the time stamp Snapfly drew on it (not signed):" = "لقطة الشاشة مع ختم الوقت الذي رسمه Snapfly عليها (غير موقَّع):";

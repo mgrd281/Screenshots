@@ -977,21 +977,26 @@ password written into an address are left out; anything else in it, a
 search, an email address or a sign-in link, is drawn as it is, so look at
 the address before you send a stamped photo. Choose Screenshots of the
 whole screen to stamp only those, and type a few words, like your shop's
-name, to stand before the date. Screenshots means screenshots: a collage,
-a GIF, a photo from your iPhone or a picture you copy, also a screenshot
+name, to stand before the date. Only screenshots get it: a collage, a
+GIF, a photo from your iPhone or a picture you copy, also a screenshot
 copied with Control held, gets no band.
 
 The address is that of the browser the screenshot shows. A part of the
-screen or a window shows the browser window in it, and a screenshot of
-another app's window names no page; a whole screen or a whole page shows
-the browser in front. Snapfly leaves its own windows, like Settings or
-Studio, out of what it captures, so while one of them is in front, the app
-that was in front before it counts; the same goes for the Screenshot app's
-bar and Markup. A picture from the Screenshot app shows Snapfly's windows
-too, so one taken of them, Settings or Studio, names no page. Should the atomic clock not answer, the Mac's clock is used at
-once for the next minute, rather than each screenshot waiting for it, and
-a screenshot sent to an AI chat as it lands waits for its stamp, a few
-seconds at most.
+screen or a window names the page of the browser window in it, when that
+is the browser's front window (a browser tells only its front window's
+page); another app's window, or a browser window behind another of the
+same browser, names none. A whole screen or a whole page names the page
+of the browser in front, when its window is on that screen. Snapfly leaves
+its own windows, like Settings or Studio, out of what it captures, so
+while one of them is in front, the app that was in front before it counts;
+the same goes for the Screenshot app's bar and Markup. A picture from the
+Screenshot app shows Snapfly's windows too, so one taken of them, Settings
+or Studio, names no page.
+
+When the atomic clock does not answer, the Mac's clock is used for the
+next minute without asking it again, so the screenshots taken meanwhile
+are stamped straight away. A screenshot that goes to an AI chat as it
+lands waits for its stamp first, seven seconds at most.
 
 The screenshot itself stays as it was. A stamped copy is saved next to it,
 named "… with time stamp", once as a picture and once as a PDF whose
@@ -1002,10 +1007,11 @@ the band copies the photo, as a click does.
 
 Every new screen recording gets the band too, in the video itself, above
 its picture: the time runs second by second from the moment the recording
-began, by the PTB's atomic clock, and the address follows the page it
-shows as you go from one page to another. While recording, Snapfly asks
-the browser in front, or the browser window in the area or window recorded,
-for its page about once a second, less often when the browser is slow to
+began, by the PTB's atomic clock, and the address follows the page the
+recording shows as you go from one page to another. While recording,
+Snapfly asks the browser in front when it records a whole screen, or the
+browser window in the area or window it records, for its page about once
+a second, less often when the browser is slow to
 answer, and keeps the pages with the recording; a browser too busy to
 answer keeps the page it had. Open
 Page lists each page a recording showed, from when it was opened. A video

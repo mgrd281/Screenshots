@@ -15,7 +15,7 @@ import UniformTypeIdentifiers
 /// both mixed into one track. The microphone is asked for only when chosen.
 /// Where the pointer goes, clicks and types meanwhile is noted for Studio,
 /// which opens on the recording once it hangs, unless turned off. With the
-/// time stamp on, when it began and the page in front as it changes are
+/// time stamp on, when it began and the page it shows as it changes are
 /// noted too, for the band drawn above its picture (`VideoStamp`).
 @MainActor
 final class Recording {

@@ -13,8 +13,9 @@ enum AtomicTime {
 
     /// The last answer, kept for a few minutes: a Mac's clock drifts far
     /// less than a second in that time, and a burst of screenshots asks once.
-    /// No answer is kept for a minute, so on a network that lets no time
-    /// through each screenshot does not wait for the servers again.
+    /// When no server answers, that is kept for a minute too, so on a
+    /// network that lets no time through, each screenshot does not wait for
+    /// the servers again.
     private static var last: (offset: TimeInterval?, at: Date)?
     private static let lock = NSLock()
 

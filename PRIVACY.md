@@ -151,13 +151,12 @@ or turn on syncing with your iPhone (below).
   Record Screen or Record a Guide. So that the send button shows only on chat websites, it asks
   the browser in front for the address of the open page, once you allow it,
   and reads nothing else. While the time stamp is on, the stamp of a new
-  screenshot also shows the whole address of the page that was open, as
-  evidence needs it, without a user name or password written into it,
-  asked of the browser the screenshot shows; and
-  while a recording runs with the stamp on, Snapfly asks the browser it
-  shows, the one in front for a whole screen, for its page about once a
-  second, keeps the pages with the
-  recording on this Mac and draws them into the video. An address can hold
+  screenshot also shows the whole address of the page that was open in
+  the browser the screenshot shows, as evidence needs it, without a user
+  name or password written into it; and while a recording runs with the
+  stamp on, Snapfly asks the browser the recording shows (for a whole
+  screen, the one in front) for its page about once a second, keeps the
+  pages with the recording on this Mac and draws them into the video. An address can hold
   a search, an email address or a sign-in link; the stamp goes with every
   copy that leaves the line, so the address goes with it. Snapfly sends the
   addresses nowhere. Settings › Permissions shows each of these, and you
