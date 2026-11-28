@@ -8,8 +8,8 @@ keeps a download of each version.
 
 - The time stamp no longer goes missing now and then. Every screenshot
   gets it, a part of the screen or a window too, unless you choose
-  Screenshots of the whole screen in Settings; a collage, a GIF or a photo
-  from the iPhone gets none. The address is that of the browser the
+  Screenshots of the whole screen in Settings; a collage, a GIF, a copied
+  picture or a photo from the iPhone gets none. The address is that of the browser the
   screenshot shows, also while Settings or Studio is still in front, and a
   browser busy for a moment is asked again. A stamped photo no longer
   loses its band on the line when several are read at once, a screenshot

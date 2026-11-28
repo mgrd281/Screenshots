@@ -978,15 +978,16 @@ search, an email address or a sign-in link, is drawn as it is, so look at
 the address before you send a stamped photo. Choose Screenshots of the
 whole screen to stamp only those, and type a few words, like your shop's
 name, to stand before the date. Screenshots means screenshots: a collage,
-a GIF or a photo from your iPhone gets no band.
+a GIF, a picture you copy or a photo from your iPhone gets no band.
 
 The address is that of the browser the screenshot shows. A part of the
 screen or a window shows the browser window in it, and a screenshot of
 another app's window names no page; a whole screen or a whole page shows
-the browser in front. Snapfly's own windows, like Settings or Studio, are
-never in a screenshot, so while one of them is in front, the app that was
-in front before it counts; the same goes for the Screenshot app's bar and
-Markup. Should the atomic clock not answer, the Mac's clock is used at
+the browser in front. Snapfly leaves its own windows, like Settings or
+Studio, out of what it captures, so while one of them is in front, the app
+that was in front before it counts; the same goes for the Screenshot app's
+bar and Markup. A picture from the Screenshot app shows Snapfly's windows
+too, so one taken of them names no page. Should the atomic clock not answer, the Mac's clock is used at
 once for the next minute, rather than each screenshot waiting for it, and
 a screenshot sent to an AI chat as it lands waits for its stamp, a few
 seconds at most.
@@ -1000,8 +1001,8 @@ the band copies the photo, as a click does.
 
 Every new screen recording gets the band too, in the video itself, above
 its picture: the time runs second by second from the moment the recording
-began, by the PTB's atomic clock, and the address follows the page in
-front as you go from one page to another. While recording, Snapfly asks
+began, by the PTB's atomic clock, and the address follows the page it
+shows as you go from one page to another. While recording, Snapfly asks
 the browser in front, or the browser window in the area or window recorded,
 for its page about once a second, less often when the browser is slow to
 answer, and keeps the pages with the recording; a browser too busy to

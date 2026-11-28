@@ -2442,8 +2442,10 @@ pictures (below).
   not as something floating.
 - **On a recording** (`VideoStamp`). The same band, as wide as the video,
   above its picture, the video taller by it. The time runs second by second
-  from the recording's first picture; the address follows the page in
-  front as it changes, and the line goes while no website is in front. No
+  from the recording's first picture; the address follows the page the
+  recording shows as it changes (`StampPage`: the browser in front for a
+  whole screen, the browser window in a recorded area or window), and the
+  line goes while no website is shown. No
   fingerprint line: a video cannot hold its own. The band keeps one height
   all through, the tallest any moment needs, rounded up to an even number
   of pixels: each moment's band sits at its top, the band colour below it,

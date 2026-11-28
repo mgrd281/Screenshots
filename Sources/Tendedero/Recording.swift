@@ -79,7 +79,7 @@ final class Recording {
                     // window, the browser window in it.
                     let whole: Bool
                     if case .screen = region { whole = true } else { whole = false }
-                    let stamp = VideoStamp.Sampler(area: whole ? nil : setup.frame)
+                    let stamp = VideoStamp.Sampler(area: setup.frame, wholeScreen: whole)
                     stamp.start()
                     self.stamp = stamp
                 }

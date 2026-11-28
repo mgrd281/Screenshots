@@ -253,12 +253,14 @@ enum VideoStamp {
     /// time keeps the page it had.
     @MainActor
     final class Sampler {
-        /// What is recorded, in AppKit's screen coordinates; nil for a whole
-        /// screen, which shows the browser in front.
+        /// What is recorded, in AppKit's screen coordinates, and whether it
+        /// is a whole screen, which shows the browser in front.
         private let area: CGRect?
+        private let wholeScreen: Bool
 
-        init(area: CGRect? = nil) {
+        init(area: CGRect? = nil, wholeScreen: Bool = true) {
             self.area = area
+            self.wholeScreen = wholeScreen
         }
 
         /// The host clock the recording's pictures are timed by, and the
@@ -331,7 +333,7 @@ enum VideoStamp {
         private func note() {
             let t = StudioCapture.now
             let asked = Date()
-            let page = StampPage.page(showing: area, wholeScreen: area == nil)
+            let page = StampPage.page(showing: area, wholeScreen: wholeScreen)
             let address = page.flatMap { StampSite.address(of: $0.absoluteString) }
             let took = Date().timeIntervalSince(asked)
             every = took > 0.25 ? min(every * 2, 8) : 1

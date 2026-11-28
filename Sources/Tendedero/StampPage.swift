@@ -7,8 +7,8 @@ import AppKit
 ///
 /// Snapfly's own windows, like Settings or Studio, and the Screenshot app's
 /// controls, its bar and Markup, come to the front without being what a
-/// screenshot shows: Snapfly's are left out of every picture. While one of
-/// them is in front, the app in front before it counts.
+/// screenshot shows: Snapfly leaves its own out of what it captures. While
+/// one of them is in front, the app in front before it counts.
 @MainActor
 enum StampPage {
     /// The Screenshot app's controls, in front while its bar or Markup is used.
@@ -56,7 +56,10 @@ enum StampPage {
     ///     when that is not known.
     ///   - wholeScreen: a whole screen or a whole page, which shows the app
     ///     in front.
-    static func page(showing area: CGRect?, wholeScreen: Bool) -> URL? {
+    ///   - ownWindowsShown: taken by the Screenshot app, whose pictures show
+    ///     Snapfly's windows too; Snapfly's own captures leave them out, so
+    ///     what is behind them is what they show.
+    static func page(showing area: CGRect?, wholeScreen: Bool, ownWindowsShown: Bool = false) -> URL? {
         let windows = onScreen()
         if let area, !wholeScreen, let windows, let main = NSScreen.screens.first {
             // A part of the screen or a window: the browser window in the
@@ -64,16 +67,22 @@ enum StampPage {
             // one whose page the browser says. Another app's window has none.
             let place = StampSource.fromTop(area, mainHeight: main.frame.maxY)
             let controls = NSRunningApplication.runningApplications(withBundleIdentifier: screenshotControls)
-            let skipped = Set([ProcessInfo.processInfo.processIdentifier] + controls.map(\.processIdentifier))
+            var skipped = Set(controls.map(\.processIdentifier))
+            if !ownWindowsShown { skipped.insert(ProcessInfo.processInfo.processIdentifier) }
             guard let window = StampSource.window(showing: place, in: windows, leaving: skipped),
                   let id = NSRunningApplication(processIdentifier: window.owner)?.bundleIdentifier,
                   ChatButton.isBrowser(id), StampSource.isFront(window, in: windows) else { return nil }
             return ChatButton.page(of: id)
         }
         guard let app = appInFront, let id = app.bundleIdentifier, ChatButton.isBrowser(id) else { return nil }
-        // The app before Snapfly counts only while a window of it is there to be seen.
-        if app != NSWorkspace.shared.frontmostApplication, let windows,
-           !StampSource.hasWindow(of: app.processIdentifier, in: windows) { return nil }
+        // Only while its front window is there to be seen, on the screen
+        // taken: of two screens, each taken whole, one shows the browser.
+        if let windows {
+            let screen = area.flatMap { area in
+                NSScreen.screens.first.map { StampSource.fromTop(area, mainHeight: $0.frame.maxY) }
+            }
+            guard StampSource.showsFrontWindow(of: app.processIdentifier, in: windows, within: screen) else { return nil }
+        }
         return ChatButton.page(of: id)
     }
 

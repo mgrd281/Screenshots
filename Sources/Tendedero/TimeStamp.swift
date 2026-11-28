@@ -124,16 +124,21 @@ enum TimeStamp {
     ///   screenshot hung again from the history may be, yet just as new.
     @MainActor
     static func arrive(_ url: URL, justTaken: Bool = false) {
+        // Screenshots only, as `mark(for:)` has it: not a collage saved in
+        // Snapfly's folder, nor a picture copied from a web page.
         guard isOn, isImage(url), !moves(url), !pending.contains(url.path), !isStampedCopy(url), record(of: url) == nil,
-              scope == .all || isWholeScreen(url) else { return }
+              (scope == .all ? isScreenshot(url) : isWholeScreen(url)) else { return }
         // Only a screenshot just taken: one hung again from the history has
         // no page in front and no moment left to ask about.
         let taken = created(url) ?? Date()
         guard justTaken || Date().timeIntervalSince(taken) < 60 else { return }
         pending.insert(url.path)
         // The page's whole address, as evidence needs it (`StampSite`), from
-        // the browser the screenshot shows (`StampPage`).
-        let page = StampPage.page(showing: captureRect(of: url), wholeScreen: isWholeScreen(url))
+        // the browser the screenshot shows (`StampPage`). macOS says how it
+        // took its own screenshots, which show Snapfly's windows; Snapfly
+        // leaves them out of its captures and does not say.
+        let page = StampPage.page(showing: captureRect(of: url), wholeScreen: isWholeScreen(url),
+                                  ownWindowsShown: captureKind(of: url) != nil)
             .flatMap { StampSite.address(of: $0.absoluteString) }
         AtomicTime.offset { offset in
             DispatchQueue.global(qos: .utility).async {

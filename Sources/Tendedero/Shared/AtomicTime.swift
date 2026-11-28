@@ -35,8 +35,12 @@ enum AtomicTime {
             return
         }
         ask(servers[...]) { offset in
+            let now = Date()
             lock.lock()
-            last = (offset, Date())
+            // Two questions can be on their way at once: one that failed
+            // never takes the place of an answer that still holds.
+            let answered = last.map { $0.offset != nil && holds($0.offset, askedAt: $0.at, now: now) } ?? false
+            if offset != nil || !answered { last = (offset, now) }
             lock.unlock()
             DispatchQueue.main.async { completion(offset) }
         }

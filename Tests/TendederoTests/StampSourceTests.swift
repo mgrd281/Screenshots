@@ -43,6 +43,16 @@ final class StampSourceTests: XCTestCase {
         XCTAssertEqual(StampSource.window(showing: middle, in: [line, clear, panel, sliver, page], leaving: [me]), page)
     }
 
+    /// The Screenshot app's pictures show Snapfly's windows: one over the
+    /// browser is what such a picture shows, so it names no page.
+    func testSnapflysWindowCountsWhereThePictureShowsIt() {
+        let settings = window(1, me, CGRect(x: 200, y: 150, width: 700, height: 500))
+        let page = window(2, browser, CGRect(x: 0, y: 0, width: 1400, height: 900))
+        let area = CGRect(x: 300, y: 250, width: 300, height: 200)
+        XCTAssertEqual(StampSource.window(showing: area, in: [settings, page], leaving: []), settings)
+        XCTAssertEqual(StampSource.window(showing: area, in: [settings, page], leaving: [me]), page)
+    }
+
     func testOnlyTheBrowsersFrontWindowSaysItsPage() {
         let helper = window(1, browser, CGRect(x: 0, y: 0, width: 90, height: 60))
         let first = window(2, browser, CGRect(x: 0, y: 0, width: 800, height: 900))
@@ -55,9 +65,19 @@ final class StampSourceTests: XCTestCase {
     func testAnAppWithAWindowOnScreen() {
         let list = [window(1, browser, CGRect(x: 0, y: 0, width: 800, height: 600)),
                     window(2, chat, CGRect(x: 0, y: 0, width: 60, height: 60))]
-        XCTAssertTrue(StampSource.hasWindow(of: browser, in: list))
-        XCTAssertFalse(StampSource.hasWindow(of: chat, in: list))
-        XCTAssertFalse(StampSource.hasWindow(of: me, in: list))
+        XCTAssertTrue(StampSource.showsFrontWindow(of: browser, in: list))
+        XCTAssertFalse(StampSource.showsFrontWindow(of: chat, in: list))
+        XCTAssertFalse(StampSource.showsFrontWindow(of: me, in: list))
+    }
+
+    /// With two screens, each taken whole, only the screen the browser's
+    /// front window is on names its page.
+    func testAWholeScreenNamesOnlyAPageOnIt() {
+        let main = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        let other = CGRect(x: 1512, y: 0, width: 1920, height: 1080)
+        let list = [window(1, browser, CGRect(x: 1600, y: 40, width: 1200, height: 900))]
+        XCTAssertTrue(StampSource.showsFrontWindow(of: browser, in: list, within: other))
+        XCTAssertFalse(StampSource.showsFrontWindow(of: browser, in: list, within: main))
     }
 
     func testCountedFromTheTop() {

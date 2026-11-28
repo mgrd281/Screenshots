@@ -23,8 +23,8 @@ enum StampSource {
     /// itself, as a window taken with a click is, even where another covers
     /// part of it; otherwise the frontmost one under the area's middle. Only
     /// windows that can be seen count, and never those of the processes
-    /// `skipped`: Snapfly's own, which are left out of every screenshot, and
-    /// the Screenshot app's thumbnail.
+    /// `skipped`: Snapfly's own, which it leaves out of what it captures,
+    /// and the Screenshot app's thumbnail.
     static func window(showing area: CGRect, in windows: [Window], leaving skipped: Set<Int32>) -> Window? {
         let seen = windows.filter { isOrdinary($0) && !skipped.contains($0.owner) }
         if let exact = seen.first(where: { matches($0.bounds, area) }) { return exact }
@@ -36,13 +36,19 @@ enum StampSource {
     /// asked for its front window's page: the first of its main windows in
     /// the list, which runs front to back.
     static func isFront(_ window: Window, in windows: [Window]) -> Bool {
-        windows.first { isMain($0) && $0.owner == window.owner } == window
+        frontWindow(of: window.owner, in: windows) == window
     }
 
-    /// Whether an app has a main window on screen, so a whole screen taken
-    /// while another app is in front can show it.
-    static func hasWindow(of owner: Int32, in windows: [Window]) -> Bool {
-        windows.contains { isMain($0) && $0.owner == owner }
+    /// An app's front window, the first of its main windows in the list.
+    static func frontWindow(of owner: Int32, in windows: [Window]) -> Window? {
+        windows.first { isMain($0) && $0.owner == owner }
+    }
+
+    /// Whether an app's front window is on screen, and on the screen taken
+    /// when that is known, so a whole screen names only a page it can show.
+    static func showsFrontWindow(of owner: Int32, in windows: [Window], within screen: CGRect? = nil) -> Bool {
+        guard let front = frontWindow(of: owner, in: windows) else { return false }
+        return screen.map { $0.intersects(front.bounds) } ?? true
     }
 
     /// A place counted from the bottom left of the main screen, as AppKit

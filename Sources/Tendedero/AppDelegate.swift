@@ -948,13 +948,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    /// Sends waiting for their screenshot's time stamp, in the order the
+    /// screenshots were taken.
+    private var stampWaits: [(url: URL, since: Date, go: () -> Void)] = []
+    private var stampWaitsTicking = false
+
     /// Runs once a new screenshot's time stamp is ready, so what leaves at
     /// once carries it; a few seconds later at most, as the atomic clock
-    /// gives up by then.
-    private func whenStamped(_ url: URL, waited: TimeInterval = 0, then go: @escaping () -> Void) {
-        guard TimeStamp.isPending(url), waited < 7 else { return go() }
+    /// gives up by then. Screenshots taken one after another still go in
+    /// that order.
+    private func whenStamped(_ url: URL, then go: @escaping () -> Void) {
+        stampWaits.append((url: url, since: Date(), go: go))
+        runStampWaits()
+    }
+
+    /// Runs, in order, the sends whose screenshot is stamped or has waited
+    /// long enough; one still waiting holds back those after it.
+    private func runStampWaits() {
+        while let first = stampWaits.first,
+              !TimeStamp.isPending(first.url) || Date().timeIntervalSince(first.since) >= 7 {
+            stampWaits.removeFirst()
+            first.go()
+        }
+        guard !stampWaits.isEmpty, !stampWaitsTicking else { return }
+        stampWaitsTicking = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
-            self?.whenStamped(url, waited: waited + 0.2, then: go)
+            self?.stampWaitsTicking = false
+            self?.runStampWaits()
         }
     }
 
