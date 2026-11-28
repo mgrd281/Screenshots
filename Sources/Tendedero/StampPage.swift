@@ -61,6 +61,11 @@ enum StampPage {
     ///     what is behind them is what they show.
     static func page(showing area: CGRect?, wholeScreen: Bool, ownWindowsShown: Bool = false) -> URL? {
         let windows = onScreen()
+        // A picture from the Screenshot app of one of Snapfly's own windows
+        // floating over the others, like Studio, shows that window: no page.
+        if let area, !wholeScreen, ownWindowsShown, showsOwnFloatingWindow(at: CGPoint(x: area.midX, y: area.midY)) {
+            return nil
+        }
         if let area, !wholeScreen, let windows, let main = NSScreen.screens.first {
             // A part of the screen or a window: the browser window in the
             // picture, and only while it is the browser's front window, the
@@ -84,6 +89,17 @@ enum StampPage {
             guard StampSource.showsFrontWindow(of: app.processIdentifier, in: windows, within: screen) else { return nil }
         }
         return ChatButton.page(of: id)
+    }
+
+    /// Whether one of Snapfly's own titled windows that float over the
+    /// others, like Studio or an editor, is shown at a point, in AppKit's
+    /// screen coordinates. The line and its panels, without a title bar,
+    /// do not count.
+    private static func showsOwnFloatingWindow(at point: CGPoint) -> Bool {
+        NSApp.windows.contains { window in
+            window.isVisible && window.isOnActiveSpace && window.level.rawValue > NSWindow.Level.normal.rawValue
+                && window.styleMask.contains(.titled) && window.alphaValue > 0 && window.frame.contains(point)
+        }
     }
 
     /// The windows on screen, front to back, as the window server lists

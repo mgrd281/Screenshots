@@ -930,12 +930,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// it has landed on the line: when the chat is in front, with any others
     /// waiting for it; or at once, into the chat in front or a new one.
     private func sendToChatIfChosen(_ id: UUID, url: URL) {
-        guard let chat = CaptureToChat.chat, !Calls.shared.keepingAway else { return }
-        let place = CaptureToChat.place
+        guard CaptureToChat.chat != nil, !Calls.shared.keepingAway else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
-            // With its time stamp, which is asked for as it lands.
+            // With its time stamp, which is asked for as it lands. What was
+            // chosen, and whether a call keeps photos away, are asked again
+            // once it goes.
             self?.whenStamped(url) { [weak self] in
-                guard let self, self.line.items.contains(where: { $0.id == id && !$0.falling }) else { return }
+                guard let self, self.line.items.contains(where: { $0.id == id && !$0.falling }),
+                      let chat = CaptureToChat.chat, !Calls.shared.keepingAway else { return }
+                let place = CaptureToChat.place
                 guard place == .whenOpened else {
                     return self.line.send(id, to: chat, forceNew: place == .new, keep: CaptureToChat.keepsOnLine)
                 }

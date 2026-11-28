@@ -978,7 +978,8 @@ search, an email address or a sign-in link, is drawn as it is, so look at
 the address before you send a stamped photo. Choose Screenshots of the
 whole screen to stamp only those, and type a few words, like your shop's
 name, to stand before the date. Screenshots means screenshots: a collage,
-a GIF, a picture you copy or a photo from your iPhone gets no band.
+a GIF, a photo from your iPhone or a picture you copy, also a screenshot
+copied with Control held, gets no band.
 
 The address is that of the browser the screenshot shows. A part of the
 screen or a window shows the browser window in it, and a screenshot of
@@ -987,7 +988,7 @@ the browser in front. Snapfly leaves its own windows, like Settings or
 Studio, out of what it captures, so while one of them is in front, the app
 that was in front before it counts; the same goes for the Screenshot app's
 bar and Markup. A picture from the Screenshot app shows Snapfly's windows
-too, so one taken of them names no page. Should the atomic clock not answer, the Mac's clock is used at
+too, so one taken of them, Settings or Studio, names no page. Should the atomic clock not answer, the Mac's clock is used at
 once for the next minute, rather than each screenshot waiting for it, and
 a screenshot sent to an AI chat as it lands waits for its stamp, a few
 seconds at most.
