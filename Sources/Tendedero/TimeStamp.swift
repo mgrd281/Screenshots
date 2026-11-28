@@ -79,8 +79,10 @@ enum TimeStamp {
         set { UserDefaults.standard.set(newValue, forKey: "timeStampText") }
     }
 
+    /// Every screenshot, unless whole screens alone were chosen: a part of
+    /// the screen or a window is as much evidence as a whole screen.
     static var scope: Scope {
-        get { UserDefaults.standard.string(forKey: "timeStampScope").flatMap(Scope.init(rawValue:)) ?? .wholeScreen }
+        get { UserDefaults.standard.string(forKey: "timeStampScope").flatMap(Scope.init(rawValue:)) ?? .all }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: "timeStampScope") }
     }
 
@@ -100,29 +102,39 @@ enum TimeStamp {
     /// The stamp for a screenshot, or nil when it gets none.
     @MainActor
     static func mark(for url: URL) -> Mark? {
-        // A photo brought in from elsewhere was not taken now.
-        guard isOn, isImage(url), !pending.contains(url.path), scope == .all || isWholeScreen(url),
-              !Outside.isBrought(url) else { return nil }
+        guard isOn, isImage(url), !moves(url), !pending.contains(url.path) else { return nil }
+        let kept = record(of: url)
+        // A photo brought in from elsewhere was not taken now, unless it is
+        // a screenshot stamped as it was taken, brought back. Every
+        // screenshot means screenshots: not a picture made from others, like
+        // a collage, nor a photo from the iPhone.
+        guard kept != nil || !Outside.isBrought(url),
+              (scope == .all ? kept != nil || isScreenshot(url) : isWholeScreen(url)) else { return nil }
         // A screenshot from before the stamp was turned on has the Mac's
         // clock to go by, and nothing else.
-        let known = record(of: url) ?? Record(taken: created(url) ?? Date(), atomic: false)
+        let known = kept ?? Record(taken: created(url) ?? Date(), atomic: false)
         return mark(known, text: text, locale: .autoupdatingCurrent, rightToLeft: rightToLeft)
     }
 
     /// A new screenshot: asks the atomic clock and the browser now, while
     /// the moment is fresh, keeps the answers with the file and saves the
     /// stamped copy next to it.
+    /// - Parameter justTaken: taken by a capture that ran for a while, like
+    ///   a whole page or a whole chat, whose first pictures are older than a
+    ///   screenshot hung again from the history may be, yet just as new.
     @MainActor
-    static func arrive(_ url: URL) {
-        guard isOn, isImage(url), !pending.contains(url.path), !isStampedCopy(url), record(of: url) == nil,
+    static func arrive(_ url: URL, justTaken: Bool = false) {
+        guard isOn, isImage(url), !moves(url), !pending.contains(url.path), !isStampedCopy(url), record(of: url) == nil,
               scope == .all || isWholeScreen(url) else { return }
         // Only a screenshot just taken: one hung again from the history has
         // no page in front and no moment left to ask about.
         let taken = created(url) ?? Date()
-        guard Date().timeIntervalSince(taken) < 60 else { return }
+        guard justTaken || Date().timeIntervalSince(taken) < 60 else { return }
         pending.insert(url.path)
-        // The page's whole address, as evidence needs it (`StampSite`).
-        let page = ChatButton.pageInFront().flatMap { StampSite.address(of: $0.absoluteString) }
+        // The page's whole address, as evidence needs it (`StampSite`), from
+        // the browser the screenshot shows (`StampPage`).
+        let page = StampPage.page(showing: captureRect(of: url), wholeScreen: isWholeScreen(url))
+            .flatMap { StampSite.address(of: $0.absoluteString) }
         AtomicTime.offset { offset in
             DispatchQueue.global(qos: .utility).async {
                 let record = Record(taken: taken.addingTimeInterval(offset ?? 0), atomic: offset != nil,
@@ -154,9 +166,23 @@ enum TimeStamp {
     static func isWholeScreen(_ url: URL) -> Bool {
         // A whole page counts too: it is stamped like a whole screen.
         if attribute(fullPageMarker, of: url) != nil { return true }
-        if let kind = captureKind(of: url) { return kind == "display" }
+        if captureKind(of: url) == "display" { return true }
+        // An area dragged over a whole screen, or a window that fills one.
         guard let rect = captureRect(of: url) else { return false }
         return isScreen(rect, among: NSScreen.screens.map(\.frame))
+    }
+
+    /// Whether a picture is a screenshot, as macOS tags its own and Snapfly
+    /// its captures, rather than a picture made from others.
+    private static func isScreenshot(_ url: URL) -> Bool {
+        attribute("com.apple.metadata:kMDItemIsScreenCapture", of: url) != nil
+            || attribute(fullPageMarker, of: url) != nil
+    }
+
+    /// A GIF moves, and a stamp would stop it: one made in Studio or from a
+    /// recording is not a screenshot.
+    private static func moves(_ url: URL) -> Bool {
+        url.pathExtension.lowercased() == "gif"
     }
 
     /// An area that is one of the screens, give or take a point.
@@ -388,10 +414,16 @@ enum TimeStamp {
     static func stamped(_ image: CGImage, _ mark: Mark) -> Band? {
         guard let band = band(mark, width: image.width) else { return nil }
         let width = image.width, height = image.height + band.image.height
-        let space = image.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpace(name: CGColorSpace.sRGB)!
-        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-                                      space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { return nil }
+        let own = image.colorSpace.flatMap { $0.model == .rgb ? $0 : nil }
+        // In the picture's own colours where they can be drawn in, else in
+        // sRGB, as for a screenshot of an HDR screen: a stamp is never left
+        // out for its colours.
+        var made: CGContext?
+        for space in [own, CGColorSpace(name: CGColorSpace.sRGB)].compactMap({ $0 }) where made == nil {
+            made = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                             space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        }
+        guard let context = made else { return nil }
         // The picture below, the band on top.
         context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
         context.draw(band.image, in: CGRect(x: 0, y: image.height, width: width, height: band.image.height))

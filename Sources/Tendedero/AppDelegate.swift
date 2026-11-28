@@ -130,9 +130,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         clipboardWatcher = ClipboardWatcher { [weak self] url in self?.hangCapture(url) }
         Capture.shared.onCapture = { [weak self] url in self?.hangCapture(url) }
         Capture.shared.onAsk = { [weak self] url in self?.hangCapture(url, asking: true) }
-        FullPage.shared.onCapture = { [weak self] url in self?.hangCapture(url) }
+        FullPage.shared.onCapture = { [weak self] url in self?.hangCapture(url, justTaken: true) }
         FullPage.shared.onPDF = { [weak self] urls, said in self?.makePagePDF(urls, saying: said) }
-        ChatCapture.shared.onCapture = { [weak self] url in self?.hangCapture(url) }
+        ChatCapture.shared.onCapture = { [weak self] url in self?.hangCapture(url, justTaken: true) }
         Recording.shared.onFinish = { [weak self] url in self?.hangCapture(url) }
         Recording.shared.onChange = { [weak self] in
             self?.updateStatusIcon()
@@ -157,6 +157,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         chatButton.openSettings = { [weak self] in self?.openSettings() }
         self.chatButton = chatButton
         TimeStamp.onReady = { [weak self] _ in self?.line.readPrivateDetails() }
+        // Which app was in front, for the page a screenshot's stamp names.
+        StampPage.watch()
         if ClipboardWatcher.isEnabled { clipboardWatcher.start() }
 
         Shortcut.Role.allCases.forEach(registerShortcut)
@@ -881,9 +883,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// A new screenshot lifts off from where it was taken and flies to its
     /// place on the line. Without a known capture area it simply drops in.
-    /// - Parameter asking: taken to ask an AI chat about: once it has
-    ///   landed, the question comes up instead of the chat chosen in Settings.
-    private func hangCapture(_ url: URL, asking: Bool = false) {
+    /// - Parameters:
+    ///   - asking: taken to ask an AI chat about: once it has landed, the
+    ///     question comes up instead of the chat chosen in Settings.
+    ///   - justTaken: from a capture that ran for a while, like a whole
+    ///     page, so its first pictures are new however long it took.
+    private func hangCapture(_ url: URL, asking: Bool = false, justTaken: Bool = false) {
         let from = captureRect(of: url)
         let screen = from.flatMap { from in
             NSScreen.screens.first { NSMouseInRect(CGPoint(x: from.midX, y: from.midY), $0.frame, false) }
@@ -893,7 +898,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // the new one flies in.
         comeDown(on: screen)
         // Asked now, while the moment and the page in front are fresh.
-        TimeStamp.arrive(url)
+        TimeStamp.arrive(url, justTaken: justTaken)
         TimeProof.arrive(url)
         guard let id = line.hang(url, flying: from != nil) else {
             // Nothing hung after all, so an empty line goes away again.
@@ -909,7 +914,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 AskPanel.shared.show(id, url: url, line: self.line)
             }
         } else {
-            sendToChatIfChosen(id)
+            sendToChatIfChosen(id, url: url)
         }
         guard let from else {
             Guide.shared.happened(.photoHung)
@@ -924,19 +929,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// With an AI chat chosen in Settings, the new screenshot goes there once
     /// it has landed on the line: when the chat is in front, with any others
     /// waiting for it; or at once, into the chat in front or a new one.
-    private func sendToChatIfChosen(_ id: UUID) {
+    private func sendToChatIfChosen(_ id: UUID, url: URL) {
         guard let chat = CaptureToChat.chat, !Calls.shared.keepingAway else { return }
         let place = CaptureToChat.place
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
-            guard let self, self.line.items.contains(where: { $0.id == id && !$0.falling }) else { return }
-            guard place == .whenOpened else {
-                return self.line.send(id, to: chat, forceNew: place == .new, keep: CaptureToChat.keepsOnLine)
+            // With its time stamp, which is asked for as it lands.
+            self?.whenStamped(url) { [weak self] in
+                guard let self, self.line.items.contains(where: { $0.id == id && !$0.falling }) else { return }
+                guard place == .whenOpened else {
+                    return self.line.send(id, to: chat, forceNew: place == .new, keep: CaptureToChat.keepsOnLine)
+                }
+                let first = self.waitingForChat.isEmpty
+                self.waitingForChat.append(id)
+                if chat.isInFront { return self.sendWaiting(to: chat) }
+                if first { Notice.show(String(format: L("It goes into %@ as soon as you open it."), chat.name)) }
+                self.watchForChat()
             }
-            let first = self.waitingForChat.isEmpty
-            self.waitingForChat.append(id)
-            if chat.isInFront { return self.sendWaiting(to: chat) }
-            if first { Notice.show(String(format: L("It goes into %@ as soon as you open it."), chat.name)) }
-            self.watchForChat()
+        }
+    }
+
+    /// Runs once a new screenshot's time stamp is ready, so what leaves at
+    /// once carries it; a few seconds later at most, as the atomic clock
+    /// gives up by then.
+    private func whenStamped(_ url: URL, waited: TimeInterval = 0, then go: @escaping () -> Void) {
+        guard TimeStamp.isPending(url), waited < 7 else { return go() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+            self?.whenStamped(url, waited: waited + 0.2, then: go)
         }
     }
 

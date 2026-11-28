@@ -52,4 +52,16 @@ final class AtomicTimeTests: XCTestCase {
         XCTAssertNil(AtomicTime.offset(response: answer(to: request, mode: 3), request: request, received: sent))
         XCTAssertNil(AtomicTime.offset(response: Data(count: 12), request: request, received: sent))
     }
+
+    /// An answer holds for five minutes. No answer holds for one, so on a
+    /// network that lets no time through, a screenshot does not wait for
+    /// the servers each time, yet the clock is asked again soon.
+    func testAnAnswerHoldsLongerThanNone() {
+        XCTAssertTrue(AtomicTime.holds(0.4, askedAt: sent, now: sent.addingTimeInterval(299)))
+        XCTAssertFalse(AtomicTime.holds(0.4, askedAt: sent, now: sent.addingTimeInterval(301)))
+        XCTAssertTrue(AtomicTime.holds(nil, askedAt: sent, now: sent.addingTimeInterval(59)))
+        XCTAssertFalse(AtomicTime.holds(nil, askedAt: sent, now: sent.addingTimeInterval(61)))
+        // A clock set back asks again.
+        XCTAssertFalse(AtomicTime.holds(0.4, askedAt: sent, now: sent.addingTimeInterval(-5)))
+    }
 }

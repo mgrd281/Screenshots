@@ -244,14 +244,23 @@ enum VideoStamp {
     /// Notes, while the screen is recorded with the time stamp on, when the
     /// recording began and the page in the browser in front as it changes.
     ///
-    /// The page is read through Apple Events (`ChatButton.pageInFront`),
-    /// which must be asked on the main thread and wait up to a second for a
-    /// busy browser. So it is read about once a second, and a browser slow to
-    /// answer is asked less often, up to every eight seconds, so neither the
-    /// main thread nor the pointer Studio notes on it is held up for long.
-    /// With no browser in front, nothing is asked.
+    /// The page is read through Apple Events (`StampPage`), which must be
+    /// asked on the main thread and wait up to a second for a busy browser.
+    /// So it is read about once a second, and a browser slow to answer is
+    /// asked less often, up to every eight seconds, so neither the main
+    /// thread nor the pointer Studio notes on it is held up for long. With
+    /// no browser shown, nothing is asked. A browser too busy to answer in
+    /// time keeps the page it had.
     @MainActor
     final class Sampler {
+        /// What is recorded, in AppKit's screen coordinates; nil for a whole
+        /// screen, which shows the browser in front.
+        private let area: CGRect?
+
+        init(area: CGRect? = nil) {
+            self.area = area
+        }
+
         /// The host clock the recording's pictures are timed by, and the
         /// Mac's clock, read together.
         private let host = StudioCapture.now
@@ -322,9 +331,13 @@ enum VideoStamp {
         private func note() {
             let t = StudioCapture.now
             let asked = Date()
-            let address = ChatButton.pageInFront().flatMap { StampSite.address(of: $0.absoluteString) }
-            every = Date().timeIntervalSince(asked) > 0.25 ? min(every * 2, 8) : 1
+            let page = StampPage.page(showing: area, wholeScreen: area == nil)
+            let address = page.flatMap { StampSite.address(of: $0.absoluteString) }
+            let took = Date().timeIntervalSince(asked)
+            every = took > 0.25 ? min(every * 2, 8) : 1
             left = every
+            // No answer within the second it was given: still busy, not gone.
+            if page == nil, took >= 0.9 { return }
             if let last = seen.last, last.address == address { return }
             seen.append((t: t, address: address))
         }

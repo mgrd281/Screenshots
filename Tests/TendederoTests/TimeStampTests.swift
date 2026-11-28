@@ -134,4 +134,40 @@ final class TimeStampTests: XCTestCase {
         XCTAssertTrue(TimeStamp.isScreen(CGRect(x: 0.5, y: 0, width: 1511.5, height: 982), among: screens))
         XCTAssertFalse(TimeStamp.isScreen(CGRect(x: 100, y: 100, width: 800, height: 600), among: screens))
     }
+
+    /// Every screenshot is stamped unless whole screens alone were chosen:
+    /// a part of the screen or a window too. Screenshots only: not a picture
+    /// made from others, like a collage, nor a GIF, which a stamp would stop.
+    @MainActor
+    func testEveryScreenshotIsStampedAndNothingElse() throws {
+        let keys = ["timeStamp", "timeStampScope"]
+        let before = keys.map { UserDefaults.standard.object(forKey: $0) }
+        defer { for (key, value) in zip(keys, before) { UserDefaults.standard.set(value, forKey: key) } }
+        UserDefaults.standard.set(true, forKey: "timeStamp")
+        UserDefaults.standard.removeObject(forKey: "timeStampScope")
+        XCTAssertEqual(TimeStamp.scope, .all)
+
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("Snapfly stamp test \(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        func picture(_ name: String, screenshot: Bool) throws -> URL {
+            let url = folder.appendingPathComponent(name)
+            try Data("picture".utf8).write(to: url)
+            if screenshot { Capture.tag(url, "com.apple.metadata:kMDItemIsScreenCapture", true) }
+            return url
+        }
+        let area = try picture("Screenshot.png", screenshot: true)
+        Capture.tag(area, "com.apple.metadata:kMDItemScreenCaptureType", "selection")
+        Capture.tag(area, "com.apple.metadata:kMDItemScreenCaptureGlobalRect", [100.0, 100.0, 400.0, 300.0])
+        let collage = try picture("Collage.png", screenshot: false)
+        let gif = try picture("Recording.gif", screenshot: true)
+
+        XCTAssertNotNil(TimeStamp.mark(for: area))
+        XCTAssertNil(TimeStamp.mark(for: collage))
+        XCTAssertNil(TimeStamp.mark(for: gif))
+        // Whole screens alone, when chosen: an area is left as it is.
+        TimeStamp.scope = .wholeScreen
+        XCTAssertNil(TimeStamp.mark(for: area))
+    }
 }

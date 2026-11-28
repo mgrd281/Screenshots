@@ -13,8 +13,16 @@ enum AtomicTime {
 
     /// The last answer, kept for a few minutes: a Mac's clock drifts far
     /// less than a second in that time, and a burst of screenshots asks once.
-    private static var last: (offset: TimeInterval, at: Date)?
+    /// No answer is kept for a minute, so on a network that lets no time
+    /// through each screenshot does not wait for the servers again.
+    private static var last: (offset: TimeInterval?, at: Date)?
     private static let lock = NSLock()
+
+    /// Whether an answer, or the lack of one, still holds at `now`.
+    static func holds(_ offset: TimeInterval?, askedAt at: Date, now: Date) -> Bool {
+        let age = now.timeIntervalSince(at)
+        return age >= 0 && age < (offset == nil ? 60 : 300)
+    }
 
     /// How far the PTB's time is ahead of the Mac's clock, in seconds, or
     /// nil when no server answered in time. Calls back on the main thread.
@@ -22,16 +30,14 @@ enum AtomicTime {
         lock.lock()
         let cached = last
         lock.unlock()
-        if let cached, Date().timeIntervalSince(cached.at) < 300 {
+        if let cached, holds(cached.offset, askedAt: cached.at, now: Date()) {
             DispatchQueue.main.async { completion(cached.offset) }
             return
         }
         ask(servers[...]) { offset in
-            if let offset {
-                lock.lock()
-                last = (offset, Date())
-                lock.unlock()
-            }
+            lock.lock()
+            last = (offset, Date())
+            lock.unlock()
             DispatchQueue.main.async { completion(offset) }
         }
     }

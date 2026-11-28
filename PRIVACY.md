@@ -152,7 +152,8 @@ or turn on syncing with your iPhone (below).
   the browser in front for the address of the open page, once you allow it,
   and reads nothing else. While the time stamp is on, the stamp of a new
   screenshot also shows the whole address of the page that was open, as
-  evidence needs it, without a user name or password written into it; and
+  evidence needs it, without a user name or password written into it,
+  asked of the browser the screenshot shows; and
   while a recording runs with the stamp on, Snapfly asks the browser in
   front for its page about once a second, keeps the pages with the
   recording on this Mac and draws them into the video. An address can hold

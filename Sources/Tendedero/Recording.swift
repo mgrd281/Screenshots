@@ -75,7 +75,11 @@ final class Recording {
                 showControls(for: region, frame: setup.frame)
                 // Asked as it starts, while the moment and the page are fresh.
                 if TimeStamp.isOn {
-                    let stamp = VideoStamp.Sampler()
+                    // A whole screen shows the browser in front; an area or a
+                    // window, the browser window in it.
+                    let whole: Bool
+                    if case .screen = region { whole = true } else { whole = false }
+                    let stamp = VideoStamp.Sampler(area: whole ? nil : setup.frame)
                     stamp.start()
                     self.stamp = stamp
                 }

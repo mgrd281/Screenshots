@@ -2423,7 +2423,9 @@ pictures (below).
      with monospaced digits, in the title colour;
   2. where the time came from: the PTB's atomic clock, or the Mac's clock
      when it could not be reached (regular, 0.86×, detail colour);
-  3. the whole address of the page open in the browser in front, if a
+  3. the whole address of the page open in the browser the screenshot
+     shows (`StampPage`: the browser window in a part of the screen, the
+     browser in front for a whole screen), if a
      website was, at the owner's choice (November 2026), as evidence needs
      it, without a user name or password (`StampSite`): SF Mono, 0.86×, in
      link blue (sRGB 0.04, 0.36, 0.82, 6:1 on the band), broken anywhere

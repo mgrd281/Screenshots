@@ -966,18 +966,30 @@ needs the permission to press keys, as Capture Whole Page does.
 ## Stamped with the time.
 
 Turn on Stamp the date and time under General in Settings, and every
-screenshot of the whole screen gets a band above it, like a letterhead,
-that says when and where it was taken: the date and the time to the
-second, from the atomic clock of the PTB in Germany (or the Mac's clock
-when there is no connection); the whole address of the page that was open
-in the browser, as evidence needs it (which review, which listing, which
-order), in blue, over three lines at most; and the screenshot's SHA-256
-fingerprint, so anyone can check the copy was made from that very file.
-A user name and a password written into an address are left out; anything
-else in it, a search, an email address or a sign-in link, is drawn as it
-is, so look at the address before you send a stamped photo. Choose Every
-screenshot to stamp all of them, and type a few words, like your shop's
-name, to stand before the date.
+screenshot gets a band above it, like a letterhead, that says when and
+where it was taken: the date and the time to the second, from the atomic
+clock of the PTB in Germany (or the Mac's clock when there is no
+connection); the whole address of the page that was open in the browser,
+as evidence needs it (which review, which listing, which order), in blue,
+over three lines at most; and the screenshot's SHA-256 fingerprint, so
+anyone can check the copy was made from that very file. A user name and a
+password written into an address are left out; anything else in it, a
+search, an email address or a sign-in link, is drawn as it is, so look at
+the address before you send a stamped photo. Choose Screenshots of the
+whole screen to stamp only those, and type a few words, like your shop's
+name, to stand before the date. Screenshots means screenshots: a collage,
+a GIF or a photo from your iPhone gets no band.
+
+The address is that of the browser the screenshot shows. A part of the
+screen or a window shows the browser window in it, and a screenshot of
+another app's window names no page; a whole screen or a whole page shows
+the browser in front. Snapfly's own windows, like Settings or Studio, are
+never in a screenshot, so while one of them is in front, the app that was
+in front before it counts; the same goes for the Screenshot app's bar and
+Markup. Should the atomic clock not answer, the Mac's clock is used at
+once for the next minute, rather than each screenshot waiting for it, and
+a screenshot sent to an AI chat as it lands waits for its stamp, a few
+seconds at most.
 
 The screenshot itself stays as it was. A stamped copy is saved next to it,
 named "… with time stamp", once as a picture and once as a PDF whose
@@ -990,8 +1002,10 @@ Every new screen recording gets the band too, in the video itself, above
 its picture: the time runs second by second from the moment the recording
 began, by the PTB's atomic clock, and the address follows the page in
 front as you go from one page to another. While recording, Snapfly asks
-the browser in front for its page about once a second, less often when the
-browser is slow to answer, and keeps the pages with the recording. Open
+the browser in front, or the browser window in the area or window recorded,
+for its page about once a second, less often when the browser is slow to
+answer, and keeps the pages with the recording; a browser too busy to
+answer keeps the page it had. Open
 Page lists each page a recording showed, from when it was opened. A video
 saved from Studio has no band. Asking the PTB for the time is all the stamp
 sends out, and only while it is on.
@@ -2074,7 +2088,9 @@ so macOS asks again for access to the Desktop after each rebuild.
 | `Shared/Localization.swift`, `Shared/Log.swift` | `L()` for the translations, and the log, for both apps |
 | `TimeStamp.swift` | The band above a screenshot with the time, the page's whole address as a link and the fingerprint, and the stamped copy next to it, as a picture and as a PDF |
 | `VideoStamp.swift` | The time stamp on a recording: the pages noted while it records, kept with the file, and the band drawn into its pictures, the time running |
-| `Shared/StampSite.swift` | The website a stamp names: the host of the page's address alone, never its path, search or fragment (tested on Linux) |
+| `StampPage.swift` | The page a new screenshot or recording shows, for its stamp: the browser window in a part of the screen, the browser in front for a whole screen, and the app before Snapfly's own windows while one is in front |
+| `Shared/StampSite.swift` | The page a stamp names: its whole address, without a user name or password, and the host of an address (tested on Linux) |
+| `Shared/StampSource.swift` | Which window a screenshot shows, from the windows on screen, so its stamp names that browser's page and no other app's (tested on Linux) |
 | `Shared/AtomicTime.swift` | Asks the PTB's atomic clock for the exact time (NTP) |
 | `TimeProof.swift` | Prove when it was recorded: the proof of time kept with a recording, made again when Snapfly changes it, and Save Proof of Time…'s folder, its page and its PDF with the pages as links |
 | `Shared/TrustedTime.swift` | Asks a time stamping authority for a signed time stamp on a fingerprint (RFC 3161), and reads and checks its answer (tested on Linux) |
@@ -2218,6 +2234,7 @@ so macOS asks again for access to the Desktop after each rebuild.
 | `StudioEditor.swift`, `StudioEditorView.swift` | Studio's window: the video as it will be saved, the timeline, the inspector, Undo and Save Video |
 | `Tests/TendederoTests` | Tests for the logic that needs no screen, run by CI with `swift test` |
 | `Tests/TendederoTests/CoverCorpus.swift`, `CoverCorpusGerman.swift`, `CoverCorpusPostal.swift`, `CoverAccuracyTests.swift` | 116 made-up documents (invoices, medical letters, transfers, payslips, chats, emails, forms) in German, English, French, Spanish, Turkish, Arabic and Portuguese, and more German papers (a tax notice, a tenancy agreement, a bank statement, a chat export, a CV, an order confirmation; a sick note's insured copy whose name has no label read over it and whose stamp repeats the practice's and the doctor's numbers, a company's letter, a newsletter whose words with a number are no streets), each detail marked with its kind, and how much of each the recommended kinds cover whole. The build fails when a kind falls below its floor or more of what should stay is covered; Build Snapfly prints the numbers last ("Say how well covering does") |
+| `Tests/TendederoTests/StampSourceTests.swift` | Which window a screenshot shows: the one under the area's middle, a window taken whole even where another covers it, Snapfly's own and see-through ones left out, and only a browser's front window naming its page |
 | `Tests/TendederoTests/VideoStampTests.swift`, `StampLinkTests.swift` | The time stamp on recordings (the page at a moment, the band's even height, a real export) and its links (where they sit in the PDFs and on the line) |
 | `Tests/TendederoTests/ProPlanTests.swift` | Snapfly Pro's rules: when it has begun and who keeps everything, every feature once in the catalogue, the plans' order, the savings rounded down and only from 5%, the words round a price, the phases, the links in each language, and the screen once a day |
 | `FullScreen.swift` | Knows when to stay hidden (the App Store edition goes by the windows on screen) |
