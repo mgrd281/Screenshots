@@ -77,16 +77,19 @@ enum StuckParts {
                       foot: Int = 0) -> Bool {
         let rows = rows.clamped(to: 0..<max(0, view.height))
         guard !rows.isEmpty, fits(view) else { return false }
-        let original = view
-        var painted = false
+        // Every part and the colour beside it are found before any is
+        // painted, so each is read from the view as it was taken.
+        var found: [(part: Part, fills: [Int: [UInt8]])] = []
         for neighbour in neighbours where fits(neighbour.pixels) {
-            let (still, stuck) = blocks(original, neighbour)
-            for part in parts(stuck, still: still, in: original, foot: foot) where part.y.overlaps(rows) {
-                paint(part, in: &view, from: original, rows: rows)
-                painted = true
+            let (still, stuck) = blocks(view, neighbour)
+            for part in parts(stuck, still: still, in: view, foot: foot) where part.y.overlaps(rows) {
+                var fills: [Int: [UInt8]] = [:]
+                for y in part.y.clamped(to: rows) { fills[y] = colour(beside: part, at: y, in: view) }
+                found.append((part, fills))
             }
         }
-        return painted
+        for (part, fills) in found { paint(part, in: &view, fills: fills) }
+        return !found.isEmpty
     }
 
     /// Whether a view's bytes hold its rows.
@@ -205,23 +208,17 @@ enum StuckParts {
         return parts
     }
 
-    /// Paints a part's blocks, in `rows`, row by row with the colour beside
-    /// the part in `original`, as the page shows there when nothing sticks.
-    static func paint(_ part: Part, in view: inout StuckPixels, from original: StuckPixels, rows: Range<Int>) {
-        let width = view.width, perRow = view.bytesPerRow
-        var fills: [Int: [UInt8]] = [:]
-        func fill(_ y: Int) -> [UInt8] {
-            if let known = fills[y] { return known }
-            let made = colour(beside: part, at: y, in: original)
-            fills[y] = made
-            return made
-        }
+    /// Paints a part's blocks with the colour beside the part in each row,
+    /// as the page shows there when nothing sticks: in the rows `fills`
+    /// has, and no others.
+    static func paint(_ part: Part, in view: inout StuckPixels, fills: [Int: [UInt8]]) {
+        let width = view.width, height = view.height, perRow = view.bytesPerRow
         view.bytes.withUnsafeMutableBufferPointer { bytes in
             for (column, row) in part.blocks {
-                let ys = (row * block)..<min(row * block + block, view.height)
+                let ys = (row * block)..<min(row * block + block, height)
                 let xs = (column * block)..<min(column * block + block, width)
-                for y in ys where rows.contains(y) {
-                    let colour = fill(y)
+                for y in ys {
+                    guard let colour = fills[y] else { continue }
                     for x in xs {
                         let i = y * perRow + x * 4
                         bytes[i] = colour[0]

@@ -918,11 +918,14 @@ itself, like a picture that loaded late, a video, or a column that sticks
 beside the one that scrolls, does not end it, nor does a tall band of one
 colour or a header that shrinks as the page scrolls, and a dot that pulses
 at the page's end does not keep it scrolling there. A feed that loads more
-as it reaches its end is followed, and a chat button at the window's foot
-shows once, at the end, not at every seam. A page too long for one picture,
-40,000 pixels, goes on in a second picture, and a third, one below the
-other. Press ⌃⌥P again, choose Stop Capturing the
-Page, or click the note to stop early and keep what was taken. If the page
+as it reaches its end is followed. A part that stays put while the page
+scrolls, like a column of star ratings that sticks beside the reviews or a
+button that floats, shows once, where it first was, not again at every
+seam; further down, the place it held shows the colour beside it. A chat
+button at the window's foot shows once too, at the end. A page too long
+for one picture, 40,000 pixels, goes on in a second picture, and a third,
+one below the other. Press ⌃⌥P again, choose Stop Capturing the Page, or
+click the note to stop early and keep what was taken. If the page
 never ends, like a feed, or keeps changing so no two views fit, a note says
 the picture was cut.
 
@@ -2200,6 +2203,8 @@ so macOS asks again for access to the Desktop after each rebuild.
 | `PhoneHandoff.swift` | Offers the newest photo to the iPhone nearby with Handoff, and sends it when asked |
 | `ChatCapture.swift` | Captures a whole chat by scrolling it: a screenshot of each view and a video of the scroll |
 | `PageStitch.swift` | Joins the views of a scrolled page into one picture: what stays put, how far the page moved, and where each seam goes |
+| `Shared/StuckParts.swift` | What stays put on a page while it scrolls, found by comparing two views, and painted over in the later one, so a whole page shows it once (tested on Linux) |
+| `Tests/TendederoTests/StuckPartsTests.swift` | What stays put while a page scrolls: painted over in the later views with the colour beside it, while what moves with the page, and what sits at the last view's foot, stays as it is |
 | `CaptureButton.swift` | The screenshot button: one click takes a screenshot, from the edge of the screen |
 | `Recording.swift` | Records the screen from Snapfly itself, with the countdown, recording, guide and note capsule above the Dock, and makes GIFs of recordings |
 | `ClipboardWatcher.swift` | Notices images copied to the clipboard |

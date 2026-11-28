@@ -30,6 +30,29 @@ struct PageWalk<Picture> {
         /// positive, as the app itself tells it, like a browser through
         /// Accessibility: no guessing from pictures. Nil when it cannot tell.
         var measured: @MainActor () async -> Double? = { nil }
+        /// A view as its strip is taken from it: what stayed where it was
+        /// while the page moved, like a column that sticks beside the page,
+        /// painted over in these rows, so it shows once in the whole page,
+        /// where it first was. Told by the views around it (`Around`). Never
+        /// asked for the first view, where all it shows is where it first
+        /// was.
+        var unstick: @MainActor (Picture, Around, Range<Int>) async -> Picture = { view, _, _ in view }
+    }
+
+    /// The views on either side of one whose strip is taken, as `unstick`
+    /// is given them, each as it was taken.
+    struct Around {
+        /// The view before it, and how many rows the page moved from that
+        /// one to this. Nil for the first view.
+        var previous: (picture: Picture, shift: Int)?
+        /// The view after it, and how many rows the page moved from this
+        /// one to that. Nil for the last view.
+        var next: (picture: Picture, shift: Int)?
+        /// How many rows at its foot keep what stays there, like a chat
+        /// button at the window's foot: the fresh rows of the last view, so
+        /// such a button shows once, at the end of the page, and none for
+        /// the others.
+        var foot: Int
     }
 
     enum Key {
@@ -147,6 +170,10 @@ struct PageWalk<Picture> {
         var views = 1
         var moved = 0
         var start = 0
+        // The view before this one, as it was taken, and how far the page
+        // moved from it to this one: none for the first view, which keeps
+        // all it shows.
+        var previous: (picture: Picture, shift: Int)?
         // The rows at the top that stay, like the toolbar, once known.
         var toolbar: Int?
         var bar: Int { toolbar ?? 0 }
@@ -321,7 +348,15 @@ struct PageWalk<Picture> {
             }
             // What this view adds is known now that the next one fits.
             let seam = PageStitch.seam(after: found, height: current.rows.count, fresh: keys ? 0 : freshRows)
-            if seam > start { await surface.strip(current.picture, start..<seam) }
+            if seam > start {
+                var shown = current.picture
+                if let previous {
+                    let around = Around(previous: previous, next: (picture: next.picture, shift: found.shift), foot: 0)
+                    shown = await surface.unstick(shown, around, start..<seam)
+                }
+                await surface.strip(shown, start..<seam)
+            }
+            previous = (picture: current.picture, shift: found.shift)
             start = max(start, seam) - found.shift
             moved += found.shift
             toolbar = min(toolbar ?? found.top, found.top)
@@ -330,8 +365,14 @@ struct PageWalk<Picture> {
             views += 1
             tried = false
         }
-        // The last view down to its foot.
-        await surface.strip(current.picture, start..<current.rows.count)
+        // The last view down to its foot, where what stays, like a chat
+        // button, is kept.
+        var shown = current.picture
+        if let previous {
+            let around = Around(previous: previous, next: nil, foot: freshRows)
+            shown = await surface.unstick(shown, around, start..<current.rows.count)
+        }
+        await surface.strip(shown, start..<current.rows.count)
 
         // Back to the top, where a page usually starts: by the whole height
         // of what was seen, and more.

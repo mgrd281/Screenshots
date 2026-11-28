@@ -385,10 +385,73 @@ enum PageStitch {
         return context.makeImage()
     }
 
+    /// A view with what stayed where it was while the page moved, like a
+    /// column that sticks beside it, painted over in these rows with the
+    /// colour beside it (`StuckParts`), so the whole page shows it once,
+    /// where it first was. The views before and after it tell what stayed,
+    /// with how far the page moved from the one before to it and from it
+    /// to the one after; one of another size tells nothing. What sits
+    /// wholly in its lowest `foot` rows stays, like a chat button at the
+    /// last view's foot. The view itself, untouched, when nothing was
+    /// painted.
+    static func unstuck(_ view: CGImage, previous: (picture: CGImage, shift: Int)?,
+                        next: (picture: CGImage, shift: Int)?, rows: Range<Int>, foot: Int) -> CGImage {
+        let rows = rows.clamped(to: 0..<view.height)
+        guard !rows.isEmpty, previous != nil || next != nil else { return view }
+        let space = colours(of: view)
+        guard var pixels = bitmap(of: view, in: space) else { return view }
+        let painted: Bool
+        do {
+            // Only for as long as they are compared, as each is as large as
+            // the view.
+            var neighbours: [StuckParts.Neighbour] = []
+            for (side, later) in [(previous, false), (next, true)] {
+                guard let side, side.picture.width == view.width, side.picture.height == view.height,
+                      let seen = bitmap(of: side.picture, in: space) else { continue }
+                neighbours.append(StuckParts.Neighbour(pixels: seen, shift: side.shift, later: later))
+            }
+            guard !neighbours.isEmpty else { return view }
+            painted = StuckParts.clean(&pixels, beside: neighbours, rows: rows, foot: foot)
+        }
+        guard painted else { return view }
+        let width = pixels.width, height = pixels.height, bytesPerRow = pixels.bytesPerRow
+        let made = pixels.bytes.withUnsafeBufferPointer { bytes -> CGImage? in
+            guard let data = CFDataCreate(nil, bytes.baseAddress, bytes.count),
+                  let provider = CGDataProvider(data: data) else { return nil }
+            return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
+                           bytesPerRow: bytesPerRow, space: space,
+                           bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                           provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+        }
+        return made ?? view
+    }
+
+    /// A picture's pixels in these colours, four bytes each, red first, top
+    /// row first, as `StuckParts` reads them.
+    private static func bitmap(of image: CGImage, in space: CGColorSpace) -> StuckPixels? {
+        let width = image.width, height = image.height, bytesPerRow = width * 4
+        guard width > 0, height > 0 else { return nil }
+        var bytes = [UInt8](repeating: 0, count: bytesPerRow * height)
+        let drawn = bytes.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                                          bytesPerRow: bytesPerRow, space: space,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            // A bitmap context keeps its top row first in memory.
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        return drawn ? StuckPixels(width: width, height: height, bytesPerRow: bytesPerRow, bytes: bytes) : nil
+    }
+
     /// A blank picture as wide as `image` and in its colours.
     private static func canvas(like image: CGImage, height: Int) -> CGContext? {
-        let space = image.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpace(name: CGColorSpace.sRGB)!
-        return CGContext(data: nil, width: image.width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-                         space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        CGContext(data: nil, width: image.width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                  space: colours(of: image), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+    }
+
+    /// The colours a picture is in, when they are red, green and blue; else
+    /// sRGB.
+    private static func colours(of image: CGImage) -> CGColorSpace {
+        image.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpace(name: CGColorSpace.sRGB)!
     }
 }

@@ -41,6 +41,10 @@ keeps a download of each version.
   shows once, at the end. A page too long for one picture goes on in the
   next, one below the other; a note says when a page had to be cut. Press
   ⌃⌥P again or click the note to stop early.
+- On Capture Whole Page, a part that stays put while the page scrolls,
+  like a column of star ratings beside the reviews or a button that
+  floats, shows once, where it first was, no longer again at every seam;
+  further down, the place it held shows the colour beside it.
 - Capture Whole Page as PDF, in the menu: a PDF of the whole page on sheets
   of A4 or US Letter, every pixel kept and cut between lines, private
   details covered, ready to send. Make PDF on a whole page does the same.
