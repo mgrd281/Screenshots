@@ -502,6 +502,7 @@
 "Atomic time from the PTB, Germany" = "PTB 原子时间（德国）";
 "Time from the Mac’s clock" = "Mac 时钟的时间";
 "Page: %@" = "页面：%@";
+"The whole address is below the picture." = "完整地址见图片下方。";
 "Fingerprint (SHA-256): %@" = "指纹 (SHA-256)：%@";
 "%@ with time stamp" = "%@（带时间戳）";
 

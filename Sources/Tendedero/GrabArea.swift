@@ -1085,11 +1085,15 @@ struct BandLinks: Equatable {
         return screenshot(mark, width: width, height: height, backdrop: drawing.backdrop)
     }
 
-    /// The band drawn above a picture `width` × `height` pixels large, and
-    /// the two set on a backdrop when there is one.
+    /// The band drawn above a picture `width` × `height` pixels large, with
+    /// the sheet below it when the address needs one (`TimeStamp.sheet`),
+    /// and the whole set on a backdrop when there is one. The band's address
+    /// is the link to click: it opens the whole address.
     static func screenshot(_ mark: TimeStamp.Mark, width: Int, height: Int, backdrop: Backdrop?) -> BandLinks? {
-        guard width > 0, height > 0, let band = TimeStamp.band(mark, width: width), !band.links.isEmpty else { return nil }
-        let stamped = CGSize(width: CGFloat(width), height: CGFloat(height + band.image.height))
+        guard width > 0, height > 0, let band = TimeStamp.screenshotBand(mark, width: width), !band.links.isEmpty
+        else { return nil }
+        let sheet = TimeStamp.sheet(mark, width: width)?.image.height ?? 0
+        let stamped = CGSize(width: CGFloat(width), height: CGFloat(height + band.image.height + sheet))
         var canvas = stamped
         var origin = CGPoint.zero
         if let backdrop {

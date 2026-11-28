@@ -502,6 +502,7 @@
 "Atomic time from the PTB, Germany" = "PTB atom saati, Almanya";
 "Time from the Mac’s clock" = "Mac’in saatinden zaman";
 "Page: %@" = "Sayfa: %@";
+"The whole address is below the picture." = "Adresin tamamı resmin altında.";
 "Fingerprint (SHA-256): %@" = "Parmak izi (SHA-256): %@";
 "%@ with time stamp" = "%@ zaman damgalı";
 

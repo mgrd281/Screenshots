@@ -2430,9 +2430,21 @@ pictures (below).
      choice (November 2026), as evidence needs it, without a user name or
      password (`StampSite`): SF Mono, 0.86×, in
      link blue (sRGB 0.04, 0.36, 0.82, 6:1 on the band), broken anywhere
-     over three lines at most, the last ending in "…" if it must;
+     over two lines at most on a screenshot (three on a recording), the
+     last ending in "…" if it must; on a screenshot whose address needs
+     more, a line in the detail style follows: "The whole address is below
+     the picture.";
   4. the screenshot's SHA-256 fingerprint (SF Mono, 0.8×, code colour).
   Any other line too long for the image ends in "…".
+- **The sheet.** A screenshot whose address needs more than two lines gets
+  a second band below the picture, the image taller by it: the same
+  colours, sizes, icon and padding as the band, its hairline along its
+  top. It says what it is ("Time stamp", detail style), then the date and
+  the time, where the time came from, the whole address, broken anywhere
+  over as many lines as it needs, every line a link, and the whole
+  fingerprint, broken the same way. It shows on the stamped copy, on the
+  photo that hangs and on what leaves the line; in "… with time stamp.pdf"
+  it is a page of its own after the picture, a point for each pixel.
 - **Size.** The text is 0.95% of the image's width, at least 11 px; each
   line is 1.4× its text size, the padding 0.9× and the gap after the icon
   0.7× the title size. The icon is at most three title sizes tall. A
@@ -2453,7 +2465,9 @@ pictures (below).
   the hairline at its foot. Studio's own exports carry no band.
 - **Links.** The address is a link wherever one can be followed:
   - in "… with time stamp.pdf", saved beside the stamped copy: one page
-    per picture, one point per pixel, one link per line of the address;
+    per picture, one point per pixel, one link per line of the address,
+    and the sheet, when there is one, on the page after it, its address
+    lines links too;
   - on the line: a click on the address in a hanging photo's or
     recording's band opens the page, on a strip as wide as the band and at
     least 6 pt tall inside it, following the 1.035 hover growth, with the

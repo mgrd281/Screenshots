@@ -502,6 +502,7 @@
 "Atomic time from the PTB, Germany" = "PTB 원자시, 독일";
 "Time from the Mac’s clock" = "Mac 시계의 시간";
 "Page: %@" = "페이지: %@";
+"The whole address is below the picture." = "전체 주소는 사진 아래에 있습니다.";
 "Fingerprint (SHA-256): %@" = "지문 (SHA-256): %@";
 "%@ with time stamp" = "%@ 타임스탬프";
 

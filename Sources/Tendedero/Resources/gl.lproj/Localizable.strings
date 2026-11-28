@@ -502,6 +502,7 @@
 "Atomic time from the PTB, Germany" = "Hora atómica da PTB, Alemaña";
 "Time from the Mac’s clock" = "Hora do reloxo do Mac";
 "Page: %@" = "Páxina: %@";
+"The whole address is below the picture." = "O enderezo completo está debaixo da imaxe.";
 "Fingerprint (SHA-256): %@" = "Pegada (SHA-256): %@";
 "%@ with time stamp" = "%@ con selo de tempo";
 

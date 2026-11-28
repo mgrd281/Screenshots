@@ -502,6 +502,7 @@
 "Atomic time from the PTB, Germany" = "PTBの原子時（ドイツ）";
 "Time from the Mac’s clock" = "Macの時計の時刻";
 "Page: %@" = "ページ: %@";
+"The whole address is below the picture." = "アドレスの全体は画像の下にあります。";
 "Fingerprint (SHA-256): %@" = "フィンガープリント (SHA-256): %@";
 "%@ with time stamp" = "%@（タイムスタンプ付き）";
 

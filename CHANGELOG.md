@@ -6,6 +6,12 @@ keeps a download of each version.
 
 ## 1.1.0
 
+- A screenshot whose page has a long address keeps the band above it
+  short: two lines of the address and a note that it is whole below the
+  picture. There, a second band holds the date and time, where the time
+  came from, the whole address, every line a link, and the whole
+  fingerprint; in the PDF beside the stamped copy it is a page of its own.
+
 - The time stamp no longer goes missing now and then. Every screenshot
   gets it, a part of the screen or a window too, unless you choose
   Screenshots of the whole screen in Settings; a collage, a GIF, a photo

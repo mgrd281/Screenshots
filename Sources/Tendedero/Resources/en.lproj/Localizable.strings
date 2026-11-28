@@ -504,6 +504,7 @@
 "Atomic time from the PTB, Germany" = "Atomic time from the PTB, Germany";
 "Time from the Mac’s clock" = "Time from the Mac’s clock";
 "Page: %@" = "Page: %@";
+"The whole address is below the picture." = "The whole address is below the picture.";
 "Fingerprint (SHA-256): %@" = "Fingerprint (SHA-256): %@";
 "%@ with time stamp" = "%@ with time stamp";
 
