@@ -2423,9 +2423,12 @@ pictures (below).
      with monospaced digits, in the title colour;
   2. where the time came from: the PTB's atomic clock, or the Mac's clock
      when it could not be reached (regular, 0.86×, detail colour);
-  3. the whole address of the page open in the browser in front, if a
-     website was, at the owner's choice (November 2026), as evidence needs
-     it, without a user name or password (`StampSite`): SF Mono, 0.86×, in
+  3. if a website was open, the whole address of its page in the browser
+     the screenshot shows (`StampPage`: the browser window in a part of the
+     screen or a window, while it is that browser's front window; the
+     browser in front for a whole screen or a whole page), at the owner's
+     choice (November 2026), as evidence needs it, without a user name or
+     password (`StampSite`): SF Mono, 0.86×, in
      link blue (sRGB 0.04, 0.36, 0.82, 6:1 on the band), broken anywhere
      over three lines at most, the last ending in "…" if it must;
   4. the screenshot's SHA-256 fingerprint (SF Mono, 0.8×, code colour).
@@ -2440,8 +2443,10 @@ pictures (below).
   not as something floating.
 - **On a recording** (`VideoStamp`). The same band, as wide as the video,
   above its picture, the video taller by it. The time runs second by second
-  from the recording's first picture; the address follows the page in
-  front as it changes, and the line goes while no website is in front. No
+  from the recording's first picture; the address follows the page the
+  recording shows as it changes (`StampPage`: the browser in front for a
+  whole screen, the browser window in a recorded area or window), and the
+  line goes while no website is shown. No
   fingerprint line: a video cannot hold its own. The band keeps one height
   all through, the tallest any moment needs, rounded up to an even number
   of pixels: each moment's band sits at its top, the band colour below it,

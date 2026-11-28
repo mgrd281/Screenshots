@@ -5,10 +5,10 @@ import AppKit
 /// picture, in the video itself: the user's words and the date and time,
 /// running second by second from the moment the recording began, by the
 /// PTB's atomic clock when it answered; where the time came from; and the
-/// whole address of the page in the browser in front, which follows the
-/// pages visited while recording.
+/// whole address of the page in the browser the recording shows, which
+/// follows the pages visited while recording.
 ///
-/// While recording, the page in front is read about once a second and only
+/// While recording, the page shown is read about once a second and only
 /// its changes are kept (`Sampler`). With the moment of the first picture
 /// they are kept with the file as it is saved (`Record`), before it hangs.
 /// The band is then drawn in by the pass that draws Snapfly's own pointer
@@ -20,8 +20,8 @@ enum VideoStamp {
         /// When the recording's first picture was taken, by the atomic clock when `atomic`.
         var began: Date
         var atomic: Bool
-        /// The page in the browser in front, as it changed: from `at` seconds into the
-        /// recording, `address` (a whole address, or nil when no website was in front).
+        /// The page in the browser the recording shows, as it changed: from `at` seconds into
+        /// the recording, `address` (a whole address, or nil when no website was shown).
         var pages: [Page]
     }
 
@@ -85,7 +85,7 @@ enum VideoStamp {
 
     // MARK: The pages
 
-    /// The page in front at a moment of the recording.
+    /// The page shown at a moment of the recording.
     static func page(at t: Double, in record: Record) -> String? {
         index(at: t, in: record.pages).flatMap { record.pages[$0].address }
     }
@@ -153,7 +153,7 @@ enum VideoStamp {
     }
 
     /// What the band says `t` seconds into the recording: the date and time
-    /// then, and the page in front then. No fingerprint: a video cannot hold
+    /// then, and the page shown then. No fingerprint: a video cannot hold
     /// its own.
     static func mark(at t: Double, of stamp: Stamp) -> TimeStamp.Mark {
         mark(page: page(at: t, in: stamp.record), at: t, of: stamp)
@@ -242,16 +242,27 @@ enum VideoStamp {
     // MARK: While recording
 
     /// Notes, while the screen is recorded with the time stamp on, when the
-    /// recording began and the page in the browser in front as it changes.
+    /// recording began and the page of the browser it shows as it changes.
     ///
-    /// The page is read through Apple Events (`ChatButton.pageInFront`),
-    /// which must be asked on the main thread and wait up to a second for a
-    /// busy browser. So it is read about once a second, and a browser slow to
-    /// answer is asked less often, up to every eight seconds, so neither the
-    /// main thread nor the pointer Studio notes on it is held up for long.
-    /// With no browser in front, nothing is asked.
+    /// The page is read through Apple Events (`StampPage`), which must be
+    /// asked on the main thread and wait up to a second for a busy browser.
+    /// So it is read about once a second, and a browser slow to answer is
+    /// asked less often, up to every eight seconds, so neither the main
+    /// thread nor the pointer Studio notes on it is held up for long. With
+    /// no browser shown, nothing is asked. A browser too busy to answer in
+    /// time keeps the page it had.
     @MainActor
     final class Sampler {
+        /// What is recorded, in AppKit's screen coordinates, and whether it
+        /// is a whole screen, which shows the browser in front.
+        private let area: CGRect?
+        private let wholeScreen: Bool
+
+        init(area: CGRect? = nil, wholeScreen: Bool = true) {
+            self.area = area
+            self.wholeScreen = wholeScreen
+        }
+
         /// The host clock the recording's pictures are timed by, and the
         /// Mac's clock, read together.
         private let host = StudioCapture.now
@@ -260,7 +271,7 @@ enum VideoStamp {
         private var offset: TimeInterval?
         private var answered = false
         private var waiting: [CheckedContinuation<Void, Never>] = []
-        /// The page in front as it changed, on the host clock.
+        /// The page shown as it changed, on the host clock.
         private var seen: [(t: Double, address: String?)] = []
         private var timer: Timer?
         /// Seconds between questions, and until the next one.
@@ -268,7 +279,7 @@ enum VideoStamp {
         private var left = 1
 
         /// Asks the atomic clock now, as the recording starts, and notes the
-        /// page in front; then about once a second.
+        /// page shown; then about once a second.
         func start() {
             AtomicTime.offset { [weak self] offset in
                 MainActor.assumeIsolated { self?.answer(offset) }
@@ -318,13 +329,17 @@ enum VideoStamp {
             if left <= 0 { note() }
         }
 
-        /// Notes the page in front, if it changed since.
+        /// Notes the page the recording shows, if it changed since.
         private func note() {
             let t = StudioCapture.now
             let asked = Date()
-            let address = ChatButton.pageInFront().flatMap { StampSite.address(of: $0.absoluteString) }
-            every = Date().timeIntervalSince(asked) > 0.25 ? min(every * 2, 8) : 1
+            let page = StampPage.page(showing: area, wholeScreen: wholeScreen)
+            let address = page.flatMap { StampSite.address(of: $0.absoluteString) }
+            let took = Date().timeIntervalSince(asked)
+            every = took > 0.25 ? min(every * 2, 8) : 1
             left = every
+            // No answer within the second it was given: still busy, not gone.
+            if page == nil, took >= 0.9 { return }
             if let last = seen.last, last.address == address { return }
             seen.append((t: t, address: address))
         }

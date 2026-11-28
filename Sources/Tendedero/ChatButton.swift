@@ -419,12 +419,30 @@ final class ChatButton {
         return siteInFront
     }
 
-    /// The page open in the browser in front, for the time stamp and what
-    /// is sent: its latest answer while a moment old and asked since its
-    /// window last changed, else asked now, waiting a second at most.
+    /// The page open in the browser in front, for what is sent: its latest
+    /// answer while a moment old and asked since its window last changed,
+    /// else asked now, waiting a second at most.
     static func pageInFront() -> URL? {
-        guard let id = Paste.frontApp?.bundleIdentifier, let property = browsers[id] else { return nil }
-        if let latest = answers[id], isFresh(latest.asked, in: id) {
+        guard let id = Paste.frontApp?.bundleIdentifier else { return nil }
+        return page(of: id, reusingNone: true)
+    }
+
+    /// Whether Snapfly can ask an app which page it shows.
+    static func isBrowser(_ id: String) -> Bool {
+        browsers[id] != nil
+    }
+
+    /// The page open in a browser's front window, whether or not it is in
+    /// front, as the time stamp asks for the browser a screenshot shows:
+    /// its latest answer while a moment old and asked since its window last
+    /// changed, else asked now, waiting a second at most. Nil for an app
+    /// that is no browser Snapfly can ask.
+    /// - Parameter reusingNone: whether a fresh answer without a page holds
+    ///   too. The time stamp asks again, so a browser that was busy a moment
+    ///   ago can still name its page.
+    static func page(of id: String, reusingNone: Bool = false) -> URL? {
+        guard let property = browsers[id] else { return nil }
+        if let latest = answers[id], isFresh(latest.asked, in: id), reusingNone || latest.url != nil {
             return latest.url
         }
         let asked = Date()

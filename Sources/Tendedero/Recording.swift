@@ -15,7 +15,7 @@ import UniformTypeIdentifiers
 /// both mixed into one track. The microphone is asked for only when chosen.
 /// Where the pointer goes, clicks and types meanwhile is noted for Studio,
 /// which opens on the recording once it hangs, unless turned off. With the
-/// time stamp on, when it began and the page in front as it changes are
+/// time stamp on, when it began and the page it shows as it changes are
 /// noted too, for the band drawn above its picture (`VideoStamp`).
 @MainActor
 final class Recording {
@@ -75,7 +75,11 @@ final class Recording {
                 showControls(for: region, frame: setup.frame)
                 // Asked as it starts, while the moment and the page are fresh.
                 if TimeStamp.isOn {
-                    let stamp = VideoStamp.Sampler()
+                    // A whole screen shows the browser in front; an area or a
+                    // window, the browser window in it.
+                    let whole: Bool
+                    if case .screen = region { whole = true } else { whole = false }
+                    let stamp = VideoStamp.Sampler(area: setup.frame, wholeScreen: whole)
                     stamp.start()
                     self.stamp = stamp
                 }

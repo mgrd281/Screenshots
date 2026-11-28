@@ -189,6 +189,10 @@ enum PrivateDetails {
     /// Versions being read that the line is to show once they are: not the
     /// copies read only for AI chats.
     private static var waitingToShow: Set<String> = []
+    /// The version of each picture the line was last asked to show. One
+    /// read for an earlier state of it, like the one read while its time
+    /// stamp was on its way, finishes too, but never takes its place.
+    private static var newest: [String: String] = [:]
 
     /// What was covered in what the line shows for a screenshot or a PDF;
     /// nil until it has been read.
@@ -264,6 +268,7 @@ enum PrivateDetails {
         reports[key] = made.report
         failedKeys.remove(key)
         if chosen == details {
+            newest[url.path] = key
             shownKeys[url.path] = key
             onRead?(url, made.url)
         }
@@ -295,6 +300,7 @@ enum PrivateDetails {
         let drawing = Drawings.saved(url)
         guard !chosen.isEmpty || alwaysHides || !hand.isEmpty || stamp != nil || clean || !drawing.isEmpty,
               let key = key(for: url, chosen, hand, stamp, clean, drawing), let done = cached(key) else { return nil }
+        newest[url.path] = key
         shownKeys[url.path] = key
         return done
     }
@@ -322,19 +328,25 @@ enum PrivateDetails {
         let drawing = Drawings.saved(url)
         guard !chosen.isEmpty || alwaysHides || !hand.isEmpty || stamp != nil || clean || !drawing.isEmpty,
               isImage(url), let key = key(for: url, chosen, hand, stamp, clean, drawing) else {
-            // Nothing to change: it leaves as a fresh file all the same.
+            // Nothing to change: it leaves as a fresh file all the same, and
+            // a version read before is not shown.
+            if shows { newest[url.path] = nil }
             preparePlain(url, chosen)
             return
         }
         if let done = cached(key) {
             if done == url { preparePlain(url, chosen) }
             if shows {
+                newest[url.path] = key
                 shownKeys[url.path] = key
                 onRead?(url, done)
             }
             return
         }
-        if shows { waitingToShow.insert(key) }
+        if shows {
+            newest[url.path] = key
+            waitingToShow.insert(key)
+        }
         guard !inProgress.contains(key) else { return }
         inProgress.insert(key)
         // A few at a time, the newest first, so a line full of photos read
@@ -360,7 +372,7 @@ enum PrivateDetails {
                     results[key] = read.url
                     reports[key] = read.report
                     if read.url == url { preparePlain(url, chosen) }
-                    guard waitingToShow.remove(key) != nil else { return }
+                    guard waitingToShow.remove(key) != nil, newest[url.path] == key else { return }
                     shownKeys[url.path] = key
                     onRead?(url, read.url)
                 }

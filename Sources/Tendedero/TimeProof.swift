@@ -438,8 +438,8 @@ enum TimeProof {
         if !seen.pages.isEmpty {
             blocks.append(.words(Paragraph(text: "", kind: .gap)))
             blocks.append(.words(Paragraph(text: recording
-                ? L("The pages open in the browser in front during the recording, each from when it was opened, as Snapfly read them (not signed):")
-                : L("The page open in the browser in front as the screenshot was taken, as Snapfly read it (not signed):"),
+                ? L("The pages open in the browser the recording shows, each from when it was opened, as Snapfly read them (not signed):")
+                : L("The page open in the browser the screenshot shows, when it was taken, as Snapfly read it (not signed):"),
                 kind: .text)))
             for (index, page) in seen.pages.enumerated() {
                 if recording, let at = page.at {

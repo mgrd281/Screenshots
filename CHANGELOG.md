@@ -6,6 +6,21 @@ keeps a download of each version.
 
 ## 1.1.0
 
+- The time stamp no longer goes missing now and then. Every screenshot
+  gets it, a part of the screen or a window too, unless you choose
+  Screenshots of the whole screen in Settings; a collage, a GIF, a photo
+  from the iPhone or a copied picture, also a screenshot copied with
+  Control held, gets none. The address is that of the browser the
+  screenshot shows, also while Settings or Studio is still in front, and a
+  browser busy for a moment is asked again. A stamped photo no longer
+  loses its band on the line when several are read at once, a screenshot
+  of an HDR screen keeps its band, the first pictures of a Whole Page or
+  Whole Chat that takes more than a minute are stamped too, each with the
+  time it was taken, and a screenshot sent to an AI chat as it lands
+  waits for its stamp. Without a connection to the atomic clock, a
+  screenshot's stamp no longer waits for it each time: the Mac's clock is
+  used for the next minute.
+
 - The time stamp shows the whole address of the page that was open, in
   blue, as evidence needs it, and screen recordings get it too, in the
   video itself: the time runs second by second by the PTB's atomic clock,
