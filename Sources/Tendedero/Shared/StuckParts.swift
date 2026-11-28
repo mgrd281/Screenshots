@@ -89,23 +89,39 @@ enum StuckParts {
         // Every part and the colour beside it are found before any is
         // painted, so each is read from the view as it was taken.
         var paints: [(rects: [Rect], colours: [Int: [UInt8]])] = []
+        // Where parts that let go of their place went, in pixels.
+        var gone: [(x: Range<Int>, y: Range<Int>)] = []
+        if let before = neighbours.first(where: { !$0.later }) {
+            for part in held {
+                guard let moved = letGo(part, from: before, in: view, bars: looks.bars) else { continue }
+                let y = (part.y.lowerBound - moved)..<(part.y.upperBound - moved)
+                gone.append((part.x, y))
+                guard y.overlaps(rows) else { continue }
+                // Only the pixels that are the part as it was, its own
+                // background too: where the page shows now, it stays.
+                let box = (part.x.lowerBound / block...(part.x.upperBound - 1) / block).flatMap { c in
+                    (part.y.lowerBound / block...(part.y.upperBound - 1) / block).map { Cell(column: c, row: $0) }
+                }
+                let rects = box.map { Rect(cell: $0, view: view).moved(by: -moved).matching(before.pixels, by: moved) }
+                paints.append((rects, fills(beside: part.x, y.clamped(to: rows), in: view)))
+            }
+        }
         var kept: [Part] = []
         for part in parts(looks, in: view) {
             if foot > 0, part.y.upperBound >= view.height - foot, part.y.lowerBound >= view.height / 2 { continue }
+            // A piece of a part that let go, like a card's edge that lines up
+            // with where it was, is that part, already painted.
+            let columns = part.marks.map(\.column), marked = part.marks.map(\.row)
+            let core = ((columns.min()! * block)..<((columns.max()! + 1) * block),
+                        (marked.min()! * block)..<((marked.max()! + 1) * block))
+            if gone.contains(where: { box in
+                box.x.lowerBound - block <= core.0.lowerBound && core.0.upperBound <= box.x.upperBound + block
+                    && box.y.lowerBound - block <= core.1.lowerBound && core.1.upperBound <= box.y.upperBound + block
+            }) { continue }
             kept.append(part)
             guard part.y.overlaps(rows) else { continue }
             paints.append((part.blocks.map { Rect(cell: $0, view: view) },
                            fills(beside: part.x, part.y.clamped(to: rows), in: view)))
-        }
-        if let before = neighbours.first(where: { !$0.later }) {
-            for part in held {
-                guard let gone = letGo(part, from: before, in: view) else { continue }
-                let y = (part.y.lowerBound - gone)..<(part.y.upperBound - gone)
-                guard y.overlaps(rows) else { continue }
-                // Only where the part, or what was round it, is now.
-                let rects = part.blocks.map { Rect(cell: $0, view: view).moved(by: -gone).matching(before.pixels, by: gone) }
-                paints.append((rects, fills(beside: part.x, y.clamped(to: rows), in: view)))
-            }
         }
         var painted = false
         for (rects, colours) in paints where paint(rects, colours: colours, rows: rows, in: &view) { painted = true }
@@ -123,11 +139,15 @@ enum StuckParts {
     /// For each block of a view, beside its neighbours: whether it is where
     /// it was in one (`still`); whether it is where the page's move brought
     /// it in one where that can be told (`follows`), as the page's own
-    /// content is; whether that could be told in any (`checked`); and
-    /// whether it has something on it (`shown`). For a block where it was,
-    /// the move is also told by the view itself: had it moved with the
+    /// content is; whether that could be told in any (`checked`); whether
+    /// it has something on it (`shown`); and its colour. For a block where it
+    /// was, the move is also told by the view itself: had it moved with the
     /// page, the view would show it again as far from it as the page moved,
-    /// as a rule down the page or the edge of a column does.
+    /// as a rule down the page or the edge of a column does. A move that
+    /// lands in the bars tells nothing: the page never shows there. In the
+    /// window's middle, where neither can be told, a block where it was in
+    /// the views before and after counts as seen to stay put, unless it
+    /// shows again a little above or below, as a rule or stripes do.
     struct Looks {
         let columns: Int
         let rows: Int
@@ -135,31 +155,66 @@ enum StuckParts {
         var follows: [Bool]
         var checked: [Bool]
         var shown: [Bool]
-        /// Block rows in the bars, which never count.
+        /// Each block's mean colour, red, green and blue.
+        var colours: [(Int, Int, Int)]
+        /// Block rows in the bars, which never count: those given, and those
+        /// where every block is where it was in every neighbour, at the
+        /// window's top and foot, like a site's header the walk missed.
         var barred: [Bool]
+        /// The bars, in rows of pixels.
+        let bars: (top: Int, bottom: Int)
 
-        init(_ view: StuckPixels, beside neighbours: [Neighbour], bars: (top: Int, bottom: Int)) {
+        init(_ view: StuckPixels, beside neighbours: [Neighbour], bars given: (top: Int, bottom: Int)) {
             let block = StuckParts.block
             let columns = (view.width + block - 1) / block, rows = (view.height + block - 1) / block
             let count = columns * rows
             var still = [Bool](repeating: false, count: count)
+            var everywhere = [Bool](repeating: true, count: count)
+            // Rows still across the whole width beside one neighbour or another.
+            var wholeRow = [Bool](repeating: false, count: rows)
             var follows = still, checked = still, shown = still
+            var colours = [(Int, Int, Int)](repeating: (0, 0, 0), count: count)
             for row in 0..<rows {
                 for column in 0..<columns {
-                    shown[row * columns + column] = Self.isShown(view, Cell(column: column, row: row))
+                    let cell = Cell(column: column, row: row)
+                    shown[row * columns + column] = Self.isShown(view, cell)
+                    colours[row * columns + column] = Self.colour(view, cell)
                 }
             }
+            for neighbour in neighbours {
+                for row in 0..<rows {
+                    var across = true
+                    for column in 0..<columns {
+                        let i = row * columns + column
+                        let isStill = Self.same(view, neighbour.pixels, Cell(column: column, row: row), top: row * block, moved: 0)
+                        if isStill { still[i] = true } else { everywhere[i] = false; across = false }
+                    }
+                    if across { wholeRow[row] = true }
+                }
+            }
+            // Rows still across the whole width beside a neighbour, from the
+            // top and from the foot: bars, when the page shows below them,
+            // like a header that looked otherwise at the page's top. A window
+            // that looks the same down most of it has none.
+            let most = rows * 35 / 100
+            func whole(_ row: Int) -> Bool { wholeRow[row] }
+            var top = 0
+            while top < most, whole(top) { top += 1 }
+            if top >= most { top = 0 }
+            var foot = 0
+            while foot < most, whole(rows - 1 - foot) { foot += 1 }
+            if foot >= most { foot = 0 }
+            let bars = (top: max(given.top, top * block), bottom: max(given.bottom, foot * block))
+            let page = bars.top..<max(bars.top, view.height - bars.bottom)
             for neighbour in neighbours {
                 // Where the page's move takes a row of this view in the other.
                 let delta = neighbour.later ? -neighbour.shift : neighbour.shift
                 for row in 0..<rows {
                     let top = row * block, bottom = min(top + block, view.height)
-                    let inView = top + delta >= 0 && bottom + delta <= view.height
-                    let inItself = top - delta >= 0 && bottom - delta <= view.height
+                    let inView = page.contains(top + delta) && bottom + delta <= page.upperBound
+                    let inItself = page.contains(top - delta) && bottom - delta <= page.upperBound
                     for column in 0..<columns {
                         let cell = Cell(column: column, row: row), i = row * columns + column
-                        let isStill = Self.same(view, neighbour.pixels, cell, top: top, moved: 0)
-                        if isStill { still[i] = true }
                         if inView {
                             checked[i] = true
                             if !follows[i], Self.same(view, neighbour.pixels, cell, top: top, moved: delta) {
@@ -169,10 +224,26 @@ enum StuckParts {
                         // Where it was in the other, so what the other shows
                         // there this view shows too: had that moved with the
                         // page, this view shows it again `delta` rows up.
-                        if isStill, inItself {
+                        if inItself, Self.same(view, neighbour.pixels, cell, top: top, moved: 0) {
                             checked[i] = true
                             if !follows[i], Self.same(view, view, cell, top: top, moved: -delta) { follows[i] = true }
                         }
+                    }
+                }
+            }
+            if neighbours.count > 1 {
+                for row in 0..<rows {
+                    let top = row * block
+                    for column in 0..<columns {
+                        let i = row * columns + column, cell = Cell(column: column, row: row)
+                        guard everywhere[i], shown[i], !checked[i] else { continue }
+                        // What repeats down the window, like a rule, the edge
+                        // of a column or stripes, looks still at any move.
+                        let repeats = (1...(8 * block)).contains { k in
+                            (top - k >= page.lowerBound && Self.same(view, view, cell, top: top, moved: -k))
+                                || (top + block + k <= page.upperBound && Self.same(view, view, cell, top: top, moved: k))
+                        }
+                        if !repeats { checked[i] = true }
                     }
                 }
             }
@@ -182,6 +253,8 @@ enum StuckParts {
             self.follows = follows
             self.checked = checked
             self.shown = shown
+            self.colours = colours
+            self.bars = bars
             barred = (0..<rows).map { row in row * block < bars.top || (row + 1) * block > view.height - bars.bottom }
         }
 
@@ -223,6 +296,24 @@ enum StuckParts {
             }
         }
 
+        /// The block's mean colour.
+        static func colour(_ view: StuckPixels, _ cell: Cell) -> (Int, Int, Int) {
+            let block = StuckParts.block
+            let ys = (cell.row * block)..<min(cell.row * block + block, view.height)
+            let xs = (cell.column * block)..<min(cell.column * block + block, view.width)
+            var r = 0, g = 0, b = 0
+            for y in ys {
+                for x in xs {
+                    let i = y * view.bytesPerRow + x * 4
+                    r += Int(view.bytes[i])
+                    g += Int(view.bytes[i + 1])
+                    b += Int(view.bytes[i + 2])
+                }
+            }
+            let n = max(1, ys.count * xs.count)
+            return (r / n, g / n, b / n)
+        }
+
         /// Something on the block: its light and dark more than a little
         /// apart.
         static func isShown(_ view: StuckPixels, _ cell: Cell) -> Bool {
@@ -250,12 +341,14 @@ enum StuckParts {
     /// chance. A rule down the page, or the edge of a column, moves with it
     /// wherever that can be checked. Where it cannot, blocks that stayed
     /// where they were join a part only within its own columns, so a rule
-    /// beside a card is never taken for it. Each part covers those blocks,
-    /// what changed in place among them, and the ones round them that are
-    /// where they were.
-    /// Left out: one most of the window wide and tall, and one most of the
-    /// window tall with something on nearly all of it, like a background or
-    /// a picture that stays as the page moves over it.
+    /// beside a card is never taken for it. Each part reaches out over the
+    /// plain blocks of its own colour round it, like a card's own
+    /// background, and parts that then meet are one, so the colour beside it
+    /// is the page's, not the card's. It covers the blocks there that are
+    /// where they were, and what changed in place within it. Left out: one
+    /// most of the window wide and tall, and one most of the window tall
+    /// with something on nearly all of it, like a background or a picture
+    /// that stays as the page moves over it.
     static func parts(_ looks: Looks, in view: StuckPixels) -> [Part] {
         func seen(_ cell: Cell) -> Bool { looks.checked[looks.index(cell)] }
         // Blocks within reach of one in `members`, that `joins` lets in.
@@ -274,7 +367,7 @@ enum StuckParts {
             }
         }
         var taken = Set<Cell>()
-        var parts: [Part] = []
+        var gathered: [Gathered] = []
         for row in 0..<looks.rows {
             for column in 0..<looks.columns {
                 let start = Cell(column: column, row: row)
@@ -285,34 +378,142 @@ enum StuckParts {
                 guard members.count >= least else { continue }
                 let span = (members.map(\.column).min()! - 1)...(members.map(\.column).max()! + 1)
                 grow(&members, &taken) { span.contains($0.column) }
-                let columns = members.map(\.column), rows = members.map(\.row)
-                let left = max(0, columns.min()! - 1), right = min(looks.columns - 1, columns.max()! + 1)
-                let top = max(0, rows.min()! - 1), bottom = min(looks.rows - 1, rows.max()! + 1)
-                let x = (left * block)..<min((right + 1) * block, view.width)
-                let y = (top * block)..<min((bottom + 1) * block, view.height)
-                if x.count * 10 > view.width * 6, y.count * 10 > view.height * 4 { continue }
-                let inside = (top...bottom).flatMap { r in (left...right).map { Cell(column: $0, row: r) } }
-                let busy = inside.filter { looks.shown[looks.index($0)] }.count
-                if y.count * 2 > view.height, busy * 10 >= inside.count * 9 { continue }
-                // What changed in place counts within the part itself, not in
-                // the margin round it, where a block may hold the page too.
-                let core = (rows.min()!...rows.max()!, columns.min()!...columns.max()!)
-                let blocks = inside.filter { cell in
-                    !looks.barred[cell.row] && (looks.still[looks.index(cell)]
-                        || (looks.changing(cell) && core.0.contains(cell.row) && core.1.contains(cell.column)))
-                }
-                parts.append(Part(x: x, y: y, blocks: blocks, marks: members))
+                let columns = members.map(\.column).min()!...members.map(\.column).max()!
+                let rows = members.map(\.row).min()!...members.map(\.row).max()!
+                guard !tooBig(columns, rows, looks, view) else { continue }
+                gathered.append(Gathered(columns: max(0, columns.lowerBound - 1)...min(looks.columns - 1, columns.upperBound + 1),
+                                         rows: max(0, rows.lowerBound - 1)...min(looks.rows - 1, rows.upperBound + 1),
+                                         cores: [(columns, rows)], members: members))
             }
         }
-        return parts
+        // Out over their own plain colour, then one where they meet, a few
+        // times, as parts that grew may meet others.
+        for _ in 0..<3 {
+            gathered = gathered.map { reached($0, looks) }
+            var merged: [Gathered] = []
+            for part in gathered {
+                if let i = merged.firstIndex(where: { touch($0, part) }) {
+                    let columns = merged[i].columns, rows = merged[i].rows
+                    merged[i].columns = min(columns.lowerBound, part.columns.lowerBound)...max(columns.upperBound, part.columns.upperBound)
+                    merged[i].rows = min(rows.lowerBound, part.rows.lowerBound)...max(rows.upperBound, part.rows.upperBound)
+                    merged[i].cores += part.cores
+                    merged[i].members += part.members
+                } else {
+                    merged.append(part)
+                }
+            }
+            let settled = merged.count == gathered.count
+            gathered = merged
+            if settled { break }
+        }
+        return gathered.compactMap { part in
+            let columns = part.cores.map(\.columns.lowerBound).min()!...part.cores.map(\.columns.upperBound).max()!
+            let rows = part.cores.map(\.rows.lowerBound).min()!...part.cores.map(\.rows.upperBound).max()!
+            guard !tooBig(columns, rows, looks, view) else { return nil }
+            var blocks: [Cell] = []
+            for r in part.rows where !looks.barred[r] {
+                for c in part.columns {
+                    let cell = Cell(column: c, row: r)
+                    // What changed in place counts within the part itself, not
+                    // in the margin round it, where a block may hold the page.
+                    if looks.still[looks.index(cell)]
+                        || (looks.changing(cell) && part.cores.contains { $0.columns.contains(c) && $0.rows.contains(r) }) {
+                        blocks.append(cell)
+                    }
+                }
+            }
+            return Part(x: (part.columns.lowerBound * block)..<min((part.columns.upperBound + 1) * block, view.width),
+                        y: (part.rows.lowerBound * block)..<min((part.rows.upperBound + 1) * block, view.height),
+                        blocks: blocks, marks: part.members)
+        }
+    }
+
+    /// A part as it is gathered, in blocks: its box, and the boxes of the
+    /// blocks that stayed put in it.
+    private struct Gathered {
+        var columns: ClosedRange<Int>
+        var rows: ClosedRange<Int>
+        var cores: [(columns: ClosedRange<Int>, rows: ClosedRange<Int>)]
+        var members: [Cell]
+    }
+
+    /// Too big to be a part: most of the window wide and tall, or most of
+    /// it tall with something on nearly every block, like a background or a
+    /// picture behind the page.
+    private static func tooBig(_ columns: ClosedRange<Int>, _ rows: ClosedRange<Int>, _ looks: Looks,
+                               _ view: StuckPixels) -> Bool {
+        let width = columns.count * block, height = rows.count * block
+        if width * 10 > view.width * 6, height * 10 > view.height * 4 { return true }
+        let busy = rows.reduce(0) { sum, r in sum + columns.filter { looks.shown[r * looks.columns + $0] }.count }
+        return height * 2 > view.height && busy * 10 >= columns.count * rows.count * 9
+    }
+
+    /// Whether two parts' boxes overlap or meet.
+    private static func touch(_ a: Gathered, _ b: Gathered) -> Bool {
+        a.columns.lowerBound <= b.columns.upperBound + 1 && b.columns.lowerBound <= a.columns.upperBound + 1
+            && a.rows.lowerBound <= b.rows.upperBound + 1 && b.rows.lowerBound <= a.rows.upperBound + 1
+    }
+
+    /// A part's box out over the plain blocks round it that are where they
+    /// were and of the colour most plain ones in it have, like a card's own
+    /// background, side by side, a few blocks at most.
+    private static func reached(_ part: Gathered, _ looks: Looks) -> Gathered {
+        var part = part
+        var plain: [(Int, Int, Int)] = []
+        for r in part.rows {
+            for c in part.columns {
+                let i = r * looks.columns + c
+                if looks.still[i], !looks.shown[i], !looks.barred[r] { plain.append(looks.colours[i]) }
+            }
+        }
+        guard let own = mostCommon(plain) else { return part }
+        func fits(_ c: Int, _ r: Int) -> Bool {
+            let i = r * looks.columns + c
+            let (red, green, blue) = looks.colours[i]
+            return !looks.barred[r] && looks.still[i] && !looks.shown[i]
+                && abs(red - own.0) <= tolerance && abs(green - own.1) <= tolerance && abs(blue - own.2) <= tolerance
+        }
+        for _ in 0..<16 {
+            var moved = false
+            if part.columns.lowerBound > 0, part.rows.allSatisfy({ fits(part.columns.lowerBound - 1, $0) }) {
+                part.columns = (part.columns.lowerBound - 1)...part.columns.upperBound
+                moved = true
+            }
+            if part.columns.upperBound < looks.columns - 1, part.rows.allSatisfy({ fits(part.columns.upperBound + 1, $0) }) {
+                part.columns = part.columns.lowerBound...(part.columns.upperBound + 1)
+                moved = true
+            }
+            if part.rows.lowerBound > 0, part.columns.allSatisfy({ fits($0, part.rows.lowerBound - 1) }) {
+                part.rows = (part.rows.lowerBound - 1)...part.rows.upperBound
+                moved = true
+            }
+            if part.rows.upperBound < looks.rows - 1, part.columns.allSatisfy({ fits($0, part.rows.upperBound + 1) }) {
+                part.rows = part.rows.lowerBound...(part.rows.upperBound + 1)
+                moved = true
+            }
+            if !moved { break }
+        }
+        return part
+    }
+
+    /// The colour most of these have, close colours counted as one.
+    private static func mostCommon(_ colours: [(Int, Int, Int)]) -> (Int, Int, Int)? {
+        var counts: [Int: (colour: (Int, Int, Int), count: Int)] = [:]
+        for colour in colours {
+            let key = (colour.0 / 8) << 16 | (colour.1 / 8) << 8 | colour.2 / 8
+            counts[key] = (counts[key]?.colour ?? colour, (counts[key]?.count ?? 0) + 1)
+        }
+        return counts.values.max { $0.count < $1.count }?.colour
     }
 
     /// How far a part that stayed put in the view before moved up in this
     /// one, when it moved, yet less than the page did: it let go of its
     /// place, as a column that sticks does at the end of its column. Nil
     /// when it is not found so: still where it was, nowhere, or at more than
-    /// one place, as a pattern that repeats is.
-    static func letGo(_ part: Part, from before: Neighbour, in view: StuckPixels) -> Int? {
+    /// one place, as a pattern that repeats is. What went under the bars,
+    /// like a site's header, is not looked for.
+    static func letGo(_ part: Part, from before: Neighbour, in view: StuckPixels,
+                      bars: (top: Int, bottom: Int) = (0, 0)) -> Int? {
         let marks = part.marks.filter { Looks.isShown(before.pixels, $0) }
         guard marks.count >= least, before.shift > 1 else { return nil }
         // Whether most of the part shows `moved` rows higher in this view.
@@ -320,7 +521,7 @@ enum StuckParts {
             var compared = 0, matched = 0
             for cell in marks {
                 let top = cell.row * block - moved
-                guard top >= 0, top + block <= view.height else { continue }
+                guard top >= bars.top, top + block <= view.height - bars.bottom else { continue }
                 compared += 1
                 if Looks.same(view, before.pixels, cell, top: top, moved: moved) { matched += 1 }
                 // Most must match: a few that do are chance.

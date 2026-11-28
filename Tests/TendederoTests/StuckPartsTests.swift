@@ -186,6 +186,18 @@ final class StuckPartsTests: XCTestCase {
         let kept = second
         XCTAssertFalse(StuckParts.clean(&second, beside: around(first, third), rows: 0..<height).painted)
         XCTAssertEqual(second, kept)
+
+        // Under a toolbar too, where a move that lands in it tells nothing.
+        let withToolbar: (Int, Int) -> [UInt8]? = { x, y in
+            y < 16 ? ((x / 5 + y) % 3 == 0 ? [90, 90, 90, 255] : [236, 236, 236, 255]) : column(x, y)
+        }
+        let above = view(offset: 0, cardTop: nil, over: withToolbar)
+        var middle = view(offset: 50, cardTop: nil, over: withToolbar)
+        let below = view(offset: 100, cardTop: nil, over: withToolbar)
+        let shown = middle
+        XCTAssertFalse(StuckParts.clean(&middle, beside: around(above, below), rows: 16..<height,
+                                        bars: (top: 16, bottom: 0)).painted)
+        XCTAssertEqual(middle, shown)
     }
 
     /// Lines that repeat as far as the page moved look the same where they
