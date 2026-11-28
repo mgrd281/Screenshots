@@ -233,7 +233,8 @@ final class StampLinkTests: XCTestCase {
     }
 
     func testALongAddressIsOneStripOverItsLines() throws {
-        let long = "https://example.com/orders/" + String(repeating: "abcdefghij", count: 30)
+        let long = "https://example.com/orders/" + String(repeating: "abcdefghij", count: 90)
+        XCTAssertTrue(TimeStamp.hasSheet(mark(page: long), width: 1200))
         // A screenshot's band keeps two lines of it; the sheet below the
         // picture has it whole.
         let band = try XCTUnwrap(TimeStamp.screenshotBand(mark(page: long), width: 1200))
@@ -252,7 +253,8 @@ final class StampLinkTests: XCTestCase {
     /// sheet below the picture with all of it, its lines links too, and in
     /// the PDF that sheet on a page of its own after the picture.
     func testALongAddressGoesOnASheetBelowThePictureAndOnAPageAfterIt() throws {
-        let long = "https://example.com/orders/" + String(repeating: "abcdefghij", count: 30)
+        let long = "https://example.com/orders/" + String(repeating: "abcdefghij", count: 90)
+        XCTAssertTrue(TimeStamp.hasSheet(mark(page: long), width: 1600))
         let shot = try picture(width: 1600, height: 900)
         let band = try XCTUnwrap(TimeStamp.screenshotBand(mark(page: long), width: 1600))
         let sheet = try XCTUnwrap(TimeStamp.sheet(mark(page: long), width: 1600))
@@ -261,6 +263,7 @@ final class StampLinkTests: XCTestCase {
 
         let stamped = try XCTUnwrap(TimeStamp.stamped(shot, mark(page: long)))
         XCTAssertEqual(stamped.image.height, band.image.height + 900 + sheet.image.height)
+        XCTAssertEqual(TimeStamp.sheetHeight(mark(page: long), width: 1600), sheet.image.height)
         let below = stamped.links.filter { $0.rect.minY >= CGFloat(band.image.height + 900) }
         XCTAssertEqual(below.count, sheet.links.count)
 

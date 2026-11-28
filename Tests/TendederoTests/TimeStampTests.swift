@@ -123,6 +123,12 @@ final class TimeStampTests: XCTestCase {
         let short = TimeStamp.mark(TimeStamp.Record(taken: taken, atomic: true, page: "https://example.com/a"),
                                    text: "", locale: german, timeZone: utc, rightToLeft: false)
         XCTAssertFalse(TimeStamp.hasSheet(short, width: 1200))
+        XCTAssertEqual(TimeStamp.sheetHeight(short, width: 1200), 0)
+
+        // However narrow the picture, the sheet holds the whole address.
+        let narrow = TimeStamp.sheetRows(mark, width: 120).filter { $0.kind == .link }
+        XCTAssertGreaterThan(narrow.count, 60)
+        XCTAssertEqual(narrow.map(\.text).joined(), String(format: L("Page: %@"), page))
         XCTAssertEqual(TimeStamp.bandRows(short, width: 1200), TimeStamp.laidOut(short, width: 1200))
     }
 

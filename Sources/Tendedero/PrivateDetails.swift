@@ -641,11 +641,18 @@ enum Cover {
             covered = drawn
         }
         let picture = CGFloat(covered.height)
-        // The stamp's band goes above the picture, which grows by its height.
-        if let stamp, let stamped = TimeStamp.render(covered, stamp) { covered = stamped }
-        // Where it is covered, as the copy shows it, for the lock.
-        var places = CoverReport.places(found.map(\.rect) + hand, crop: crop,
-                                        share: picture / CGFloat(max(1, covered.height)))
+        // The stamp's band goes above the picture, which grows by its height,
+        // and the sheet below it, when the address needs one.
+        var foot: CGFloat = 0
+        if let stamp, let stamped = TimeStamp.render(covered, stamp) {
+            foot = CGFloat(TimeStamp.sheetHeight(stamp, width: covered.width))
+            covered = stamped
+        }
+        // Where it is covered, as the copy shows it, for the lock: counted
+        // from the foot, so above the sheet.
+        let whole = CGFloat(max(1, covered.height))
+        var places = CoverReport.places(found.map(\.rect) + hand, crop: crop, share: picture / whole)
+            .map { $0.offsetBy(dx: 0, dy: foot / whole) }
         // Set on its colour last, round everything else.
         if let backdrop = drawing.backdrop, let framed = Backdrop.render(covered, backdrop) {
             covered = framed.image

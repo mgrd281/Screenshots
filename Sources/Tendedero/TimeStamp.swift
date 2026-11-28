@@ -343,13 +343,17 @@ enum TimeStamp {
     /// below the picture.
     static let bandAddressLines = 2
 
-    /// The most lines anything has on the sheet: far more than any address.
-    private static let sheetLines = 60
-
     /// Whether a screenshot `width` pixels wide gets a sheet below it: its
     /// page's address needs more lines than its band has for it.
     static func hasSheet(_ mark: Mark, width: Int) -> Bool {
-        laidOut(mark, width: width, addressLines: sheetLines).filter { $0.kind == .link }.count > bandAddressLines
+        laidOut(mark, width: width, addressLines: bandAddressLines + 1).filter { $0.kind == .link }.count > bandAddressLines
+    }
+
+    /// How tall the sheet below a screenshot `width` pixels wide is: none
+    /// when the band holds the address.
+    static func sheetHeight(_ mark: Mark, width: Int) -> Int {
+        guard hasSheet(mark, width: width) else { return 0 }
+        return Int(Metrics(width: width).height(for: sheetRows(mark, width: width)).rounded(.up))
     }
 
     /// The rows of a screenshot's band: as `laidOut`, and when the address
@@ -367,7 +371,7 @@ enum TimeStamp {
     /// The rows of the sheet below a screenshot whose address is too long
     /// for its band: what it is, the date and time, where the time came
     /// from, the whole address and the whole fingerprint, each over as many
-    /// lines as it needs.
+    /// lines as it needs, however narrow the picture.
     static func sheetRows(_ mark: Mark, width: Int) -> [Row] {
         let m = Metrics(width: width)
         let room = m.room(width: width)
@@ -379,7 +383,7 @@ enum TimeStamp {
                 continue
             }
             let font = NSFont.monospacedSystemFont(ofSize: m.size(of: row.kind), weight: .regular)
-            rows += wrap(row.text, font: font, room: room, lines: sheetLines).map { Row(text: $0, kind: row.kind, url: row.url) }
+            rows += wrap(row.text, font: font, room: room, lines: .max).map { Row(text: $0, kind: row.kind, url: row.url) }
         }
         return rows
     }
@@ -558,8 +562,10 @@ enum TimeStamp {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
               let withBand = stamped(image, mark) else { return }
-        // The PDF: the picture with its band, then the sheet on a page of its own.
-        let pages = [stamped(image, mark, sheet: false), sheet(mark, width: image.width)].compactMap { $0 }
+        // The PDF: the picture with its band, then the sheet, when there is
+        // one, on a page of its own.
+        let pages = sheet(mark, width: image.width).map { [stamped(image, mark, sheet: false), $0].compactMap { $0 } }
+            ?? [withBand]
         let folder = url.deletingLastPathComponent()
         // The picture and its PDF share one name, free for both.
         let base = freeName(name, in: folder)
