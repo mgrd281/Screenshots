@@ -211,6 +211,8 @@ final class PageWalkTests: XCTestCase {
         for (i, call) in calls.enumerated() {
             let strip = strips[i + 1]
             XCTAssertEqual(call.rows, strip.rows)
+            // The toolbar is a bar that stays, never part of the page.
+            XCTAssertGreaterThanOrEqual(call.around.bars.top, toolbar)
             XCTAssertTrue(strip.shot[0] == marker && Array(strip.shot.dropFirst()) == Array(call.view.dropFirst()))
             guard let previous = call.around.previous else {
                 XCTFail("No view before view \(i + 1)")

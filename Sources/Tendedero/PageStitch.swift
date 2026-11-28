@@ -390,17 +390,21 @@ enum PageStitch {
     /// colour beside it (`StuckParts`), so the whole page shows it once,
     /// where it first was. The views before and after it tell what stayed,
     /// with how far the page moved from the one before to it and from it
-    /// to the one after; one of another size tells nothing. What sits
-    /// wholly in its lowest `foot` rows stays, like a chat button at the
-    /// last view's foot. The view itself, untouched, when nothing was
-    /// painted.
+    /// to the one after; one of another size tells nothing. What sits at
+    /// its foot, in its lowest `foot` rows, stays, like a chat button at the
+    /// last view's foot, and so do the `bars`, like the toolbar. `held` are
+    /// the parts that stayed put in the view before, followed should one let
+    /// go of its place. The view itself, untouched, when nothing was
+    /// painted, and the parts that stayed put in it, for the next view.
     static func unstuck(_ view: CGImage, previous: (picture: CGImage, shift: Int)?,
-                        next: (picture: CGImage, shift: Int)?, rows: Range<Int>, foot: Int) -> CGImage {
+                        next: (picture: CGImage, shift: Int)?, rows: Range<Int>, foot: Int,
+                        bars: (top: Int, bottom: Int) = (0, 0),
+                        held: [StuckParts.Part] = []) -> (image: CGImage, parts: [StuckParts.Part]) {
         let rows = rows.clamped(to: 0..<view.height)
-        guard !rows.isEmpty, previous != nil || next != nil else { return view }
+        guard !rows.isEmpty, previous != nil || next != nil else { return (view, []) }
         let space = colours(of: view)
-        guard var pixels = bitmap(of: view, in: space) else { return view }
-        let painted: Bool
+        guard var pixels = bitmap(of: view, in: space) else { return (view, []) }
+        let cleaned: StuckParts.Cleaned
         do {
             // Only for as long as they are compared, as each is as large as
             // the view.
@@ -410,10 +414,10 @@ enum PageStitch {
                       let seen = bitmap(of: side.picture, in: space) else { continue }
                 neighbours.append(StuckParts.Neighbour(pixels: seen, shift: side.shift, later: later))
             }
-            guard !neighbours.isEmpty else { return view }
-            painted = StuckParts.clean(&pixels, beside: neighbours, rows: rows, foot: foot)
+            guard !neighbours.isEmpty else { return (view, []) }
+            cleaned = StuckParts.clean(&pixels, beside: neighbours, rows: rows, foot: foot, bars: bars, held: held)
         }
-        guard painted else { return view }
+        guard cleaned.painted else { return (view, cleaned.parts) }
         let width = pixels.width, height = pixels.height, bytesPerRow = pixels.bytesPerRow
         let made = pixels.bytes.withUnsafeBufferPointer { bytes -> CGImage? in
             guard let data = CFDataCreate(nil, bytes.baseAddress, bytes.count),
@@ -423,7 +427,7 @@ enum PageStitch {
                            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
                            provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
         }
-        return made ?? view
+        return (made ?? view, cleaned.parts)
     }
 
     /// A picture's pixels in these colours, four bytes each, red first, top

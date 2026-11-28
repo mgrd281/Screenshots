@@ -53,6 +53,10 @@ struct PageWalk<Picture> {
         /// such a button shows once, at the end of the page, and none for
         /// the others.
         var foot: Int
+        /// The rows at the window's top and foot that stay put across its
+        /// whole width, like the toolbar and a site's header, as the walk
+        /// found them: never part of the page, so never painted.
+        var bars: (top: Int, bottom: Int) = (0, 0)
     }
 
     enum Key {
@@ -174,6 +178,8 @@ struct PageWalk<Picture> {
         // moved from it to this one: none for the first view, which keeps
         // all it shows.
         var previous: (picture: Picture, shift: Int)?
+        // The rows at the foot that stayed put in the last move, like a bar.
+        var footBar = 0
         // The rows at the top that stay, like the toolbar, once known.
         var toolbar: Int?
         var bar: Int { toolbar ?? 0 }
@@ -351,12 +357,14 @@ struct PageWalk<Picture> {
             if seam > start {
                 var shown = current.picture
                 if let previous {
-                    let around = Around(previous: previous, next: (picture: next.picture, shift: found.shift), foot: 0)
+                    let around = Around(previous: previous, next: (picture: next.picture, shift: found.shift), foot: 0,
+                                        bars: (top: min(toolbar ?? found.top, found.top), bottom: found.bottom))
                     shown = await surface.unstick(shown, around, start..<seam)
                 }
                 await surface.strip(shown, start..<seam)
             }
             previous = (picture: current.picture, shift: found.shift)
+            footBar = found.bottom
             start = max(start, seam) - found.shift
             moved += found.shift
             toolbar = min(toolbar ?? found.top, found.top)
@@ -369,7 +377,7 @@ struct PageWalk<Picture> {
         // button, is kept.
         var shown = current.picture
         if let previous {
-            let around = Around(previous: previous, next: nil, foot: freshRows)
+            let around = Around(previous: previous, next: nil, foot: freshRows, bars: (top: bar, bottom: footBar))
             shown = await surface.unstick(shown, around, start..<current.rows.count)
         }
         await surface.strip(shown, start..<current.rows.count)
