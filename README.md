@@ -976,21 +976,30 @@ where it was taken: the date and the time to the second, from the atomic
 clock of the PTB in Germany (or the Mac's clock when there is no
 connection); the whole address of the page that was open in the browser,
 as evidence needs it (which review, which listing, which order), in blue,
-over three lines at most; and the screenshot's SHA-256 fingerprint, so
+over two lines at most; and the screenshot's SHA-256 fingerprint, so
 anyone can check the copy was made from that very file. A user name and a
 password written into an address are left out; anything else in it, a
 search, an email address or a sign-in link, is drawn as it is, so look at
 the address before you send a stamped photo. Choose Screenshots of the
 whole screen to stamp only those, and type a few words, like your shop's
-name, to stand before the date. Only screenshots get it: a collage, a
+name, to stand before the date. An address too long for two lines ends
+there in "…", with a line saying the whole address is below the picture:
+there, a second band, like the first, holds the date, the time, where it
+came from, the whole address over as many lines as it needs, every line a
+link, and the whole fingerprint. In the PDF beside the stamped copy, that
+band is a page of its own after the picture. Only screenshots get it: a collage, a
 GIF, a photo from your iPhone or a picture you copy, also a screenshot
 copied with Control held, gets no band.
 
 The address is that of the browser the screenshot shows. A part of the
-screen or a window names the page of the browser window in it, when that
-is the browser's front window (a browser tells only its front window's
-page); another app's window, or a browser window behind another of the
-same browser, names none. A whole screen or a whole page names the page
+screen or a window names the page of the browser window in it, its front
+window or another: each window of the browser is asked where it is and
+what it shows, and the one in the picture answers. Another app's window
+names none. Safari, Chrome, Edge, Brave, Vivaldi, Opera and Arc, with
+their beta and developer editions and Chromium, are asked through Apple
+Events; Firefox, Zen, LibreWolf, Waterfox, Dia and Orion, which cannot be
+asked that way, through Accessibility, where Snapfly may use it (not in
+the App Store edition). A whole screen or a whole page names the page
 of the browser in front, when its window is on that screen. Snapfly leaves
 its own windows, like Settings or Studio, out of what it captures, so
 while one of them is in front, the app that was in front before it counts;

@@ -233,16 +233,56 @@ final class StampLinkTests: XCTestCase {
     }
 
     func testALongAddressIsOneStripOverItsLines() throws {
-        let long = "https://example.com/orders/" + String(repeating: "abcdefghij", count: 30)
-        let band = try XCTUnwrap(TimeStamp.band(mark(page: long), width: 1200))
-        XCTAssertGreaterThan(band.links.count, 1)
+        let long = "https://example.com/orders/" + String(repeating: "abcdefghij", count: 90)
+        XCTAssertTrue(TimeStamp.hasSheet(mark(page: long), width: 1200))
+        // A screenshot's band keeps two lines of it; the sheet below the
+        // picture has it whole.
+        let band = try XCTUnwrap(TimeStamp.screenshotBand(mark(page: long), width: 1200))
+        XCTAssertEqual(band.links.count, TimeStamp.bandAddressLines)
+        let sheet = try XCTUnwrap(TimeStamp.sheet(mark(page: long), width: 1200))
         let links = try XCTUnwrap(BandLinks.screenshot(mark(page: long), width: 1200, height: 800, backdrop: nil))
         let strip = try XCTUnwrap(links.strips.first)
         XCTAssertEqual(links.strips.count, 1)
-        let tall = CGFloat(800 + band.image.height)
+        let tall = CGFloat(800 + band.image.height + sheet.image.height)
         let top = band.links.map(\.rect.minY).min() ?? 0, bottom = band.links.map(\.rect.maxY).max() ?? 0
         XCTAssertEqual(strip.rect.minY, top / tall, accuracy: 0.0001)
         XCTAssertEqual(strip.rect.maxY, bottom / tall, accuracy: 0.0001)
+    }
+
+    /// An address too long for the band: two lines of it there, then a
+    /// sheet below the picture with all of it, its lines links too, and in
+    /// the PDF that sheet on a page of its own after the picture.
+    func testALongAddressGoesOnASheetBelowThePictureAndOnAPageAfterIt() throws {
+        let long = "https://example.com/orders/" + String(repeating: "abcdefghij", count: 90)
+        XCTAssertTrue(TimeStamp.hasSheet(mark(page: long), width: 1600))
+        let shot = try picture(width: 1600, height: 900)
+        let band = try XCTUnwrap(TimeStamp.screenshotBand(mark(page: long), width: 1600))
+        let sheet = try XCTUnwrap(TimeStamp.sheet(mark(page: long), width: 1600))
+        XCTAssertGreaterThan(sheet.links.count, TimeStamp.bandAddressLines)
+        XCTAssertTrue(sheet.links.allSatisfy { $0.url == URL(string: long) })
+
+        let stamped = try XCTUnwrap(TimeStamp.stamped(shot, mark(page: long)))
+        XCTAssertEqual(stamped.image.height, band.image.height + 900 + sheet.image.height)
+        XCTAssertEqual(TimeStamp.sheetHeight(mark(page: long), width: 1600), sheet.image.height)
+        let below = stamped.links.filter { $0.rect.minY >= CGFloat(band.image.height + 900) }
+        XCTAssertEqual(below.count, sheet.links.count)
+
+        let bare = try XCTUnwrap(TimeStamp.stamped(shot, mark(page: long), sheet: false))
+        XCTAssertEqual(bare.image.height, band.image.height + 900)
+        let file = temporary("pdf")
+        defer { try? FileManager.default.removeItem(at: file) }
+        XCTAssertTrue(TimeStamp.writePDF([bare, sheet], title: "Screenshot with time stamp", subject: "words", to: file))
+        let document = try XCTUnwrap(PDFDocument(url: file))
+        XCTAssertEqual(document.pageCount, 2)
+        let second = try XCTUnwrap(document.page(at: 1))
+        XCTAssertEqual(second.bounds(for: .mediaBox).height, CGFloat(sheet.image.height), accuracy: 0.5)
+        XCTAssertEqual(links(on: second).count, sheet.links.count)
+        XCTAssertTrue(links(on: second).allSatisfy { $0.url == URL(string: long) })
+
+        // A short address needs no sheet.
+        XCTAssertNil(TimeStamp.sheet(mark(), width: 1600))
+        XCTAssertEqual(try XCTUnwrap(TimeStamp.stamped(shot, mark())).image.height,
+                       try XCTUnwrap(TimeStamp.screenshotBand(mark(), width: 1600)).image.height + 900)
     }
 
     func testOnABackdropTheBandIsWhereThePictureIs() throws {

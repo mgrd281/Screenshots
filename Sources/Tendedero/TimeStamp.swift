@@ -324,9 +324,9 @@ enum TimeStamp {
     }
 
     /// The rows as drawn on a band `width` pixels wide: a page's address,
-    /// however long, goes on over three lines at most, broken anywhere, as
-    /// an address has no spaces to break at.
-    static func laidOut(_ mark: Mark, width: Int) -> [Row] {
+    /// however long, goes on over three lines at most, as a recording's band
+    /// has it, broken anywhere, as an address has no spaces to break at.
+    static func laidOut(_ mark: Mark, width: Int, addressLines: Int = 3) -> [Row] {
         let m = Metrics(width: width)
         let room = m.room(width: width)
         guard room > 0 else { return mark.rows }
@@ -334,8 +334,58 @@ enum TimeStamp {
             guard row.kind == .link else { return [row] }
             // The face the row is drawn in, so each line fits as drawn.
             let font = NSFont.monospacedSystemFont(ofSize: m.size(of: .link), weight: .regular)
-            return wrap(row.text, font: font, room: room, lines: 3).map { Row(text: $0, kind: .link, url: row.url) }
+            return wrap(row.text, font: font, room: room, lines: addressLines).map { Row(text: $0, kind: .link, url: row.url) }
         }
+    }
+
+    /// The lines a page's address has in a screenshot's band. One that needs
+    /// more keeps these, the last ending in "…", and goes whole on a sheet
+    /// below the picture.
+    static let bandAddressLines = 2
+
+    /// Whether a screenshot `width` pixels wide gets a sheet below it: its
+    /// page's address needs more lines than its band has for it.
+    static func hasSheet(_ mark: Mark, width: Int) -> Bool {
+        laidOut(mark, width: width, addressLines: bandAddressLines + 1).filter { $0.kind == .link }.count > bandAddressLines
+    }
+
+    /// How tall the sheet below a screenshot `width` pixels wide is: none
+    /// when the band holds the address.
+    static func sheetHeight(_ mark: Mark, width: Int) -> Int {
+        guard hasSheet(mark, width: width) else { return 0 }
+        return Int(Metrics(width: width).height(for: sheetRows(mark, width: width)).rounded(.up))
+    }
+
+    /// The rows of a screenshot's band: as `laidOut`, and when the address
+    /// is too long for it, its first two lines and a line saying the whole
+    /// address is below the picture.
+    static func bandRows(_ mark: Mark, width: Int) -> [Row] {
+        guard hasSheet(mark, width: width) else { return laidOut(mark, width: width) }
+        var rows = laidOut(mark, width: width, addressLines: bandAddressLines)
+        if let last = rows.lastIndex(where: { $0.kind == .link }) {
+            rows.insert(Row(text: L("The whole address is below the picture."), kind: .detail), at: last + 1)
+        }
+        return rows
+    }
+
+    /// The rows of the sheet below a screenshot whose address is too long
+    /// for its band: what it is, the date and time, where the time came
+    /// from, the whole address and the whole fingerprint, each over as many
+    /// lines as it needs, however narrow the picture.
+    static func sheetRows(_ mark: Mark, width: Int) -> [Row] {
+        let m = Metrics(width: width)
+        let room = m.room(width: width)
+        guard room > 0 else { return mark.rows }
+        var rows = [Row(text: L("Time stamp"), kind: .detail)]
+        for row in mark.rows {
+            guard row.kind == .link || row.kind == .code else {
+                rows.append(row)
+                continue
+            }
+            let font = NSFont.monospacedSystemFont(ofSize: m.size(of: row.kind), weight: .regular)
+            rows += wrap(row.text, font: font, room: room, lines: .max).map { Row(text: $0, kind: row.kind, url: row.url) }
+        }
+        return rows
     }
 
     /// The text in lines no wider than `room`, the last taking the rest.
@@ -366,11 +416,32 @@ enum TimeStamp {
         Int(Metrics(width: width).height(for: laidOut(mark, width: width)).rounded(.up))
     }
 
-    /// The band alone, `width` pixels wide: the app icon leading in the
-    /// reading direction, then the words, with a hairline along its foot.
+    /// The band alone, `width` pixels wide, as a recording has it: the app
+    /// icon leading in the reading direction, then the words, with a
+    /// hairline along its foot.
     static func band(_ mark: Mark, width: Int) -> Band? {
+        drawn(laidOut(mark, width: width), width: width, rightToLeft: mark.rightToLeft, hairlineOnTop: false)
+    }
+
+    /// A screenshot's band, `width` pixels wide: the address over two lines
+    /// at most (`bandRows`).
+    static func screenshotBand(_ mark: Mark, width: Int) -> Band? {
+        drawn(bandRows(mark, width: width), width: width, rightToLeft: mark.rightToLeft, hairlineOnTop: false)
+    }
+
+    /// The sheet below a screenshot `width` pixels wide whose address is too
+    /// long for its band, like the band and with its hairline along its top;
+    /// nil when the band holds the address.
+    static func sheet(_ mark: Mark, width: Int) -> Band? {
+        guard hasSheet(mark, width: width) else { return nil }
+        return drawn(sheetRows(mark, width: width), width: width, rightToLeft: mark.rightToLeft, hairlineOnTop: true)
+    }
+
+    /// These rows on a band `width` pixels wide: the app icon leading in the
+    /// reading direction, then the words, a hairline along its foot or its
+    /// top, and where each link is, from its top left.
+    private static func drawn(_ rows: [Row], width: Int, rightToLeft: Bool, hairlineOnTop: Bool) -> Band? {
         let m = Metrics(width: width)
-        let rows = laidOut(mark, width: width)
         let height = Int(m.height(for: rows).rounded(.up))
         guard width > 0, height > 0, let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
@@ -381,10 +452,11 @@ enum TimeStamp {
         context.setFillColor(CGColor(gray: 0.97, alpha: 1))
         context.fill(full)
         context.setFillColor(CGColor(gray: 0.82, alpha: 1))
-        context.fill(CGRect(x: 0, y: 0, width: full.width, height: max(1, (m.font / 16).rounded())))
+        let hairline = max(1, (m.font / 16).rounded())
+        context.fill(CGRect(x: 0, y: hairlineOnTop ? full.height - hairline : 0, width: full.width, height: hairline))
 
         let icon = min(full.height - m.padding * 2, m.font * 3)
-        let iconX = mark.rightToLeft ? full.width - m.padding - icon : m.padding
+        let iconX = rightToLeft ? full.width - m.padding - icon : m.padding
         drawIcon(in: CGRect(x: iconX, y: full.maxY - m.padding - icon, width: icon, height: icon), context: context)
         let room = full.width - m.padding * 2 - icon - m.gap
 
@@ -397,7 +469,7 @@ enum TimeStamp {
             let line = textLine(row, size: m.size(of: row.kind), room: room)
             var ascent: CGFloat = 0, descent: CGFloat = 0
             let textWidth = min(CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, nil)), room)
-            let x = mark.rightToLeft ? iconX - m.gap - textWidth : iconX + icon + m.gap
+            let x = rightToLeft ? iconX - m.gap - textWidth : iconX + icon + m.gap
             context.textPosition = CGPoint(x: x, y: y + (lineHeight - ascent - descent) / 2 + descent)
             CTLineDraw(line, context)
             if let url = row.url {
@@ -414,11 +486,15 @@ enum TimeStamp {
         stamped(image, mark)?.image
     }
 
-    /// The image with the band above it, and where the band's links are on
-    /// it: the band is on top, so they are where the band has them.
-    static func stamped(_ image: CGImage, _ mark: Mark) -> Band? {
-        guard let band = band(mark, width: image.width) else { return nil }
-        let width = image.width, height = image.height + band.image.height
+    /// The image with the band above it, and the sheet below it when the
+    /// address is too long for the band, and where their links are on it.
+    /// - Parameter sheet: whether the sheet goes below the picture; a PDF
+    ///   has it on a page of its own.
+    static func stamped(_ image: CGImage, _ mark: Mark, sheet withSheet: Bool = true) -> Band? {
+        guard let band = screenshotBand(mark, width: image.width) else { return nil }
+        let below = withSheet ? sheet(mark, width: image.width) : nil
+        let foot = below?.image.height ?? 0
+        let width = image.width, height = image.height + band.image.height + foot
         let own = image.colorSpace.flatMap { $0.model == .rgb ? $0 : nil }
         // In the picture's own colours where they can be drawn in, else in
         // sRGB, as for a screenshot of an HDR screen: a stamp is never left
@@ -429,11 +505,15 @@ enum TimeStamp {
                              space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         }
         guard let context = made else { return nil }
-        // The picture below, the band on top.
-        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-        context.draw(band.image, in: CGRect(x: 0, y: image.height, width: width, height: band.image.height))
+        // The band on top, the picture below it, the sheet at the foot.
+        if let below { context.draw(below.image, in: CGRect(x: 0, y: 0, width: width, height: foot)) }
+        context.draw(image, in: CGRect(x: 0, y: foot, width: image.width, height: image.height))
+        context.draw(band.image, in: CGRect(x: 0, y: foot + image.height, width: width, height: band.image.height))
         guard let made = context.makeImage() else { return nil }
-        return Band(image: made, links: band.links)
+        // The sheet's links lie below the band and the picture.
+        let lower = CGFloat(band.image.height + image.height)
+        let sheetLinks = (below?.links ?? []).map { Link(rect: $0.rect.offsetBy(dx: 0, dy: lower), url: $0.url) }
+        return Band(image: made, links: band.links + sheetLinks)
     }
 
     /// One row in its weight and colour, cut short with an ellipsis where
@@ -475,13 +555,17 @@ enum TimeStamp {
 
     /// Writes the stamped copy next to the screenshot: a PNG that also
     /// carries the stamp's words in its description, and a PDF of the same
-    /// picture whose address opens the page when clicked. Each is marked
-    /// first and named last, so the folder never shows it as a new
-    /// screenshot.
+    /// picture whose address opens the page when clicked, the sheet on a
+    /// page after it when the address needed one. Each is marked first and
+    /// named last, so the folder never shows it as a new screenshot.
     private static func saveCopy(of url: URL, named name: String, _ mark: Mark, _ record: Record) {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
               let withBand = stamped(image, mark) else { return }
+        // The PDF: the picture with its band, then the sheet, when there is
+        // one, on a page of its own.
+        let pages = sheet(mark, width: image.width).map { [stamped(image, mark, sheet: false), $0].compactMap { $0 } }
+            ?? [withBand]
         let folder = url.deletingLastPathComponent()
         // The picture and its PDF share one name, free for both.
         let base = freeName(name, in: folder)
@@ -503,7 +587,7 @@ enum TimeStamp {
         }
 
         let pdf = folder.appendingPathComponent(".snapfly-\(UUID().uuidString).pdf")
-        if writePDF(withBand, title: base, subject: words, to: pdf) {
+        if writePDF(pages, title: base, subject: words, to: pdf) {
             place(pdf, at: folder.appendingPathComponent(base).appendingPathExtension("pdf"))
         } else {
             try? FileManager.default.removeItem(at: pdf)
@@ -543,20 +627,36 @@ enum TimeStamp {
     /// line of the page's address. A whole page taller than a PDF page can
     /// be is set on a smaller page, with all its pixels still there.
     static func writePDF(_ stamped: Band, title: String, subject: String, to url: URL) -> Bool {
-        let width = CGFloat(stamped.image.width), height = CGFloat(stamped.image.height)
-        let scale = min(1, largestPage / max(width, height, 1))
-        var box = CGRect(x: 0, y: 0, width: width * scale, height: height * scale)
-        let info: [CFString: Any] = [kCGPDFContextCreator: "Snapfly", kCGPDFContextTitle: title, kCGPDFContextSubject: subject]
-        guard box.width > 0, box.height > 0,
-              let context = CGContext(url as CFURL, mediaBox: &box, info as CFDictionary) else { return false }
-        context.beginPDFPage(nil)
-        context.draw(stamped.image, in: box)
-        for link in stamped.links {
-            let place = CGRect(x: link.rect.minX * scale, y: link.rect.minY * scale,
-                               width: link.rect.width * scale, height: link.rect.height * scale)
-            context.setURL(link.url as CFURL, for: pageRect(place, height: box.height))
+        writePDF([stamped], title: title, subject: subject, to: url)
+    }
+
+    /// Pictures as the pages of one PDF, each as `writePDF` sets one, in
+    /// order: the stamped picture, then the sheet.
+    static func writePDF(_ pages: [Band], title: String, subject: String, to url: URL) -> Bool {
+        func box(of page: Band) -> (box: CGRect, scale: CGFloat) {
+            let width = CGFloat(page.image.width), height = CGFloat(page.image.height)
+            let scale = min(1, largestPage / max(width, height, 1))
+            return (CGRect(x: 0, y: 0, width: width * scale, height: height * scale), scale)
         }
-        context.endPDFPage()
+        guard let first = pages.first else { return false }
+        var mediaBox = box(of: first).box
+        let info: [CFString: Any] = [kCGPDFContextCreator: "Snapfly", kCGPDFContextTitle: title, kCGPDFContextSubject: subject]
+        guard mediaBox.width > 0, mediaBox.height > 0,
+              let context = CGContext(url as CFURL, mediaBox: &mediaBox, info as CFDictionary) else { return false }
+        for page in pages {
+            let (place, scale) = box(of: page)
+            var pageBox = place
+            guard pageBox.width > 0, pageBox.height > 0 else { continue }
+            let size = Data(bytes: &pageBox, count: MemoryLayout<CGRect>.size)
+            context.beginPDFPage([kCGPDFContextMediaBox: size] as CFDictionary)
+            context.draw(page.image, in: pageBox)
+            for link in page.links {
+                let place = CGRect(x: link.rect.minX * scale, y: link.rect.minY * scale,
+                                   width: link.rect.width * scale, height: link.rect.height * scale)
+                context.setURL(link.url as CFURL, for: pageRect(place, height: pageBox.height))
+            }
+            context.endPDFPage()
+        }
         context.closePDF()
         return FileManager.default.fileExists(atPath: url.path)
     }

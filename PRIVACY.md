@@ -146,7 +146,9 @@ or turn on syncing with your iPhone (below).
   for you and asks the app where a few things on it sit, to tell how far each
   scroll moved it: only where they are, and nothing of it leaves your Mac.
   While you record a guide, it asks the app you click what
-  was clicked there, below. Screen Recording lets it take the
+  was clicked there, below. While the time stamp is on, it asks Firefox,
+  and a few other browsers that cannot be asked otherwise, for the address
+  of the page a screenshot shows. Screen Recording lets it take the
   screenshots and recordings you ask for, with ⌃⌥S, the screenshot button,
   Record Screen or Record a Guide. So that the send button shows only on chat websites, it asks
   the browser in front for the address of the open page, once you allow it,

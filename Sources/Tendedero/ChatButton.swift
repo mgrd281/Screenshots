@@ -153,11 +153,19 @@ final class ChatButton {
         "com.apple.SafariTechnologyPreview": "URL of current tab of front window",
         "com.google.Chrome": "URL of active tab of front window",
         "com.google.Chrome.canary": "URL of active tab of front window",
+        "com.google.Chrome.beta": "URL of active tab of front window",
+        "com.google.Chrome.dev": "URL of active tab of front window",
+        "org.chromium.Chromium": "URL of active tab of front window",
         "company.thebrowser.Browser": "URL of active tab of front window",
         "com.microsoft.edgemac": "URL of active tab of front window",
+        "com.microsoft.edgemac.Beta": "URL of active tab of front window",
+        "com.microsoft.edgemac.Dev": "URL of active tab of front window",
         "com.brave.Browser": "URL of active tab of front window",
+        "com.brave.Browser.beta": "URL of active tab of front window",
+        "com.brave.Browser.nightly": "URL of active tab of front window",
         "com.vivaldi.Vivaldi": "URL of active tab of front window",
         "com.operasoftware.Opera": "URL of active tab of front window",
+        "com.operasoftware.OperaGX": "URL of active tab of front window",
     ]
 
     /// In chat apps, from Settings. On unless turned off.
@@ -432,6 +440,19 @@ final class ChatButton {
         browsers[id] != nil
     }
 
+    /// The page a browser shows in its window at `bounds`, in the window
+    /// server's points, which need not be its front one: each of its windows
+    /// is asked where it is and what it shows, and the one there answers.
+    /// Nil when none is there, or the browser would not say.
+    static func page(of id: String, windowAt bounds: CGRect) -> URL? {
+        guard let property = browsers[id] else { return nil }
+        let near: (CGRect) -> Bool = { other in
+            abs(other.minX - bounds.minX) <= 4 && abs(other.minY - bounds.minY) <= 4
+                && abs(other.width - bounds.width) <= 4 && abs(other.height - bounds.height) <= 4
+        }
+        return PageReader.shared.readWindows(id, property).first { near($0.bounds) }?.url
+    }
+
     /// The page open in a browser's front window, whether or not it is in
     /// front, as the time stamp asks for the browser a screenshot shows:
     /// its latest answer while a moment old and asked since its window last
@@ -695,6 +716,48 @@ private final class PageReader {
     func ask(_ browser: String, _ property: String, then done: @escaping (URL?) -> Void) {
         DispatchQueue.main.async {
             MainActor.assumeIsolated { done(self.read(browser, property)) }
+        }
+    }
+
+    /// Made once for each browser, to ask all its windows.
+    private var everyWindow: [String: NSAppleScript] = [:]
+
+    /// Where each of a browser's windows is, in the window server's points,
+    /// and the page it shows; empty when the browser would not say.
+    func readWindows(_ browser: String, _ property: String) -> [(bounds: CGRect, url: URL)] {
+        let script: NSAppleScript
+        if let cached = everyWindow[browser] {
+            script = cached
+        } else {
+            let page = property.replacingOccurrences(of: "front window", with: "w")
+            let source = """
+            with timeout of 1 second
+                tell application id "\(browser)"
+                    set out to ""
+                    repeat with w in windows
+                        try
+                            set b to bounds of w
+                            set out to out & ((item 1 of b) as text) & ";" & ((item 2 of b) as text) & ";" & ((item 3 of b) as text) & ";" & ((item 4 of b) as text) & tab & (\(page)) & linefeed
+                        end try
+                    end repeat
+                    return out
+                end tell
+            end timeout
+            """
+            guard let made = NSAppleScript(source: source) else { return [] }
+            everyWindow[browser] = made
+            script = made
+        }
+        var error: NSDictionary?
+        let result = script.executeAndReturnError(&error)
+        guard error == nil, let text = result.stringValue else { return [] }
+        return text.split(separator: "\n").compactMap { line -> (bounds: CGRect, url: URL)? in
+            let parts = line.split(separator: "\t", maxSplits: 1)
+            guard parts.count == 2 else { return nil }
+            let numbers = parts[0].split(separator: ";").compactMap { Double($0.replacingOccurrences(of: ",", with: ".")) }
+            guard numbers.count == 4, let url = URL(string: String(parts[1])), url.host != nil else { return nil }
+            return (bounds: CGRect(x: numbers[0], y: numbers[1], width: numbers[2] - numbers[0], height: numbers[3] - numbers[1]),
+                    url: url)
         }
     }
 

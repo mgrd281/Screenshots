@@ -126,11 +126,19 @@ cat > "$TMP/entitlements.plist" <<PLIST
     <string>com.apple.SafariTechnologyPreview</string>
     <string>com.google.Chrome</string>
     <string>com.google.Chrome.canary</string>
+    <string>com.google.Chrome.beta</string>
+    <string>com.google.Chrome.dev</string>
+    <string>org.chromium.Chromium</string>
     <string>company.thebrowser.Browser</string>
     <string>com.microsoft.edgemac</string>
+    <string>com.microsoft.edgemac.Beta</string>
+    <string>com.microsoft.edgemac.Dev</string>
     <string>com.brave.Browser</string>
+    <string>com.brave.Browser.beta</string>
+    <string>com.brave.Browser.nightly</string>
     <string>com.vivaldi.Vivaldi</string>
     <string>com.operasoftware.Opera</string>
+    <string>com.operasoftware.OperaGX</string>
   </array>
   <key>com.apple.application-identifier</key><string>$TEAM.$BUNDLE_ID</string>
   <key>com.apple.developer.team-identifier</key><string>$TEAM</string>

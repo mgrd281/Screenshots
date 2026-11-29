@@ -98,6 +98,40 @@ final class TimeStampTests: XCTestCase {
         XCTAssertEqual(TimeStamp.laidOut(short, width: 1200).count, 3)
     }
 
+    /// In a screenshot's band, an address too long for two lines keeps two,
+    /// and a line says it is whole below the picture, where the sheet has
+    /// it all, with the date, where the time came from and the fingerprint.
+    func testALongAddressIsWholeOnTheSheet() {
+        let page = "https://example.com/" + String(repeating: "a", count: 900)
+        let mark = TimeStamp.mark(TimeStamp.Record(taken: taken, atomic: true, page: page, fingerprint: "ab12"),
+                                  text: "", locale: german, timeZone: utc, rightToLeft: false)
+        XCTAssertTrue(TimeStamp.hasSheet(mark, width: 1200))
+        let band = TimeStamp.bandRows(mark, width: 1200)
+        let addressLines = band.filter { $0.kind == .link }
+        XCTAssertEqual(addressLines.count, TimeStamp.bandAddressLines)
+        let after = band.firstIndex { $0.kind == .link }! + TimeStamp.bandAddressLines
+        XCTAssertEqual(band[after].kind, .detail)
+        XCTAssertEqual(band[after].text, L("The whole address is below the picture."))
+
+        let sheet = TimeStamp.sheetRows(mark, width: 1200)
+        XCTAssertEqual(sheet.first?.text, L("Time stamp"))
+        XCTAssertEqual(sheet.filter { $0.kind == .link }.map(\.text).joined(), String(format: L("Page: %@"), page))
+        XCTAssertTrue(sheet.contains { $0.kind == .title })
+        XCTAssertTrue(sheet.contains { $0.kind == .code })
+
+        // A short one stays in the band, as before.
+        let short = TimeStamp.mark(TimeStamp.Record(taken: taken, atomic: true, page: "https://example.com/a"),
+                                   text: "", locale: german, timeZone: utc, rightToLeft: false)
+        XCTAssertFalse(TimeStamp.hasSheet(short, width: 1200))
+        XCTAssertEqual(TimeStamp.sheetHeight(short, width: 1200), 0)
+
+        // However narrow the picture, the sheet holds the whole address.
+        let narrow = TimeStamp.sheetRows(mark, width: 120).filter { $0.kind == .link }
+        XCTAssertGreaterThan(narrow.count, 60)
+        XCTAssertEqual(narrow.map(\.text).joined(), String(format: L("Page: %@"), page))
+        XCTAssertEqual(TimeStamp.bandRows(short, width: 1200), TimeStamp.laidOut(short, width: 1200))
+    }
+
     /// The band says where each line of the address is, from its top left.
     func testTheBandKnowsWhereItsLinksAre() throws {
         let page = "https://example.com/review/42"

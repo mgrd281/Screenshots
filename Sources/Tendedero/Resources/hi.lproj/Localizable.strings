@@ -504,6 +504,7 @@
 "Atomic time from the PTB, Germany" = "PTB का परमाणु समय, जर्मनी";
 "Time from the Mac’s clock" = "Mac की घड़ी का समय";
 "Page: %@" = "पेज: %@";
+"The whole address is below the picture." = "पूरा पता तस्वीर के नीचे है।";
 "Fingerprint (SHA-256): %@" = "फ़िंगरप्रिंट (SHA-256): %@";
 "%@ with time stamp" = "%@ समय मुहर के साथ";
 
