@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 
 /// The page a new screenshot or recording shows, for its time stamp: for a
 /// part of the screen or a window, the page of the browser window in the
@@ -68,18 +69,18 @@ enum StampPage {
         }
         if let area, !wholeScreen, let windows, let main = NSScreen.screens.first {
             // A part of the screen or a window: the browser window in the
-            // picture, and only while it is the browser's front window, the
-            // one whose page the browser says. Another app's window has none.
+            // picture, its front window or another, found by where it is.
+            // Another app's window has none.
             let place = StampSource.fromTop(area, mainHeight: main.frame.maxY)
             let controls = NSRunningApplication.runningApplications(withBundleIdentifier: screenshotControls)
             var skipped = Set(controls.map(\.processIdentifier))
             if !ownWindowsShown { skipped.insert(ProcessInfo.processInfo.processIdentifier) }
             guard let window = StampSource.window(showing: place, in: windows, leaving: skipped),
-                  let id = NSRunningApplication(processIdentifier: window.owner)?.bundleIdentifier,
-                  ChatButton.isBrowser(id), StampSource.isFront(window, in: windows) else { return nil }
-            return ChatButton.page(of: id)
+                  let id = NSRunningApplication(processIdentifier: window.owner)?.bundleIdentifier else { return nil }
+            return page(of: id, pid: window.owner, window: window.bounds, front: StampSource.isFront(window, in: windows))
         }
-        guard let app = appInFront, let id = app.bundleIdentifier, ChatButton.isBrowser(id) else { return nil }
+        guard let app = appInFront, let id = app.bundleIdentifier,
+              ChatButton.isBrowser(id) || readByAccessibility.contains(id) else { return nil }
         // Only while its front window is there to be seen, on the screen
         // taken: of two screens, each taken whole, one shows the browser.
         if let windows {
@@ -88,7 +89,78 @@ enum StampPage {
             }
             guard StampSource.showsFrontWindow(of: app.processIdentifier, in: windows, within: screen) else { return nil }
         }
-        return ChatButton.page(of: id)
+        let front = windows.flatMap { StampSource.frontWindow(of: app.processIdentifier, in: $0) }
+        return page(of: id, pid: app.processIdentifier, window: front?.bounds, front: true)
+    }
+
+    /// Browsers that cannot be asked which page they show through Apple
+    /// Events, like Firefox, whose page Accessibility tells, where Snapfly
+    /// may use it: never in the App Store edition.
+    static let readByAccessibility: Set<String> = [
+        "org.mozilla.firefox", "org.mozilla.firefoxdeveloperedition", "org.mozilla.nightly",
+        "app.zen-browser.zen", "io.gitlab.librewolf-community", "net.waterfox.waterfox",
+        "company.thebrowser.dia", "com.kagi.kagimacOS",
+    ]
+
+    /// The page a browser shows in its window at `window`, in the window
+    /// server's points: its front window's, as it says quickest, another's
+    /// by where it is, or, for a browser Apple Events cannot ask, as
+    /// Accessibility tells.
+    private static func page(of id: String, pid: pid_t, window: CGRect?, front: Bool) -> URL? {
+        if ChatButton.isBrowser(id) {
+            guard !front, let window else { return ChatButton.page(of: id) }
+            return ChatButton.page(of: id, windowAt: window)
+        }
+        guard readByAccessibility.contains(id) else { return nil }
+        return pageByAccessibility(of: pid, window: window)
+    }
+
+    /// The page in a browser's window at `bounds`, or its focused window,
+    /// as Accessibility tells it: the address of the web page it shows. A
+    /// busy browser is given a moment at most.
+    private static func pageByAccessibility(of pid: pid_t, window bounds: CGRect?) -> URL? {
+        guard !Edition.appStore, AXIsProcessTrusted() else { return nil }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.3)
+        func value(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+            var value: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success else { return nil }
+            return value
+        }
+        func frame(_ element: AXUIElement) -> CGRect? {
+            var point = CGPoint.zero, size = CGSize.zero
+            guard let position = value(element, kAXPositionAttribute), let extent = value(element, kAXSizeAttribute),
+                  CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(extent) == AXValueGetTypeID(),
+                  AXValueGetValue(position as! AXValue, .cgPoint, &point),
+                  AXValueGetValue(extent as! AXValue, .cgSize, &size) else { return nil }
+            return CGRect(origin: point, size: size)
+        }
+        var window: AXUIElement?
+        if let bounds {
+            let windows = value(app, kAXWindowsAttribute) as? [AXUIElement] ?? []
+            window = windows.first { element in
+                guard let place = frame(element) else { return false }
+                return abs(place.minX - bounds.minX) <= 4 && abs(place.minY - bounds.minY) <= 4
+            }
+        }
+        if window == nil, let focused = value(app, kAXFocusedWindowAttribute), CFGetTypeID(focused) == AXUIElementGetTypeID() {
+            window = (focused as! AXUIElement)
+        }
+        guard let window else { return nil }
+        // The web page in it, a few hundred elements down at most.
+        var queue = [window]
+        var looked = 0
+        while !queue.isEmpty, looked < 400 {
+            let element = queue.removeFirst()
+            looked += 1
+            if value(element, kAXRoleAttribute) as? String == "AXWebArea" {
+                if let url = value(element, "AXURL") as? URL, url.host != nil,
+                   ["http", "https"].contains(url.scheme?.lowercased() ?? "") { return url }
+                continue
+            }
+            queue += value(element, kAXChildrenAttribute) as? [AXUIElement] ?? []
+        }
+        return nil
     }
 
     /// Whether one of Snapfly's own titled windows that float over the

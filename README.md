@@ -992,10 +992,14 @@ GIF, a photo from your iPhone or a picture you copy, also a screenshot
 copied with Control held, gets no band.
 
 The address is that of the browser the screenshot shows. A part of the
-screen or a window names the page of the browser window in it, when that
-is the browser's front window (a browser tells only its front window's
-page); another app's window, or a browser window behind another of the
-same browser, names none. A whole screen or a whole page names the page
+screen or a window names the page of the browser window in it, its front
+window or another: each window of the browser is asked where it is and
+what it shows, and the one in the picture answers. Another app's window
+names none. Safari, Chrome, Edge, Brave, Vivaldi, Opera and Arc, with
+their beta and developer editions and Chromium, are asked through Apple
+Events; Firefox, Zen, LibreWolf, Waterfox, Dia and Orion, which cannot be
+asked that way, through Accessibility, where Snapfly may use it (not in
+the App Store edition). A whole screen or a whole page names the page
 of the browser in front, when its window is on that screen. Snapfly leaves
 its own windows, like Settings or Studio, out of what it captures, so
 while one of them is in front, the app that was in front before it counts;

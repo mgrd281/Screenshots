@@ -6,6 +6,12 @@ keeps a download of each version.
 
 ## 1.1.0
 
+- The time stamp finds the page's address in more places: in a browser
+  window that is not the browser's front one, as each window is asked
+  where it is and what it shows; in the beta and developer editions of
+  Chrome, Edge and Brave, in Chromium and Opera GX; and, through
+  Accessibility, in Firefox, Zen, LibreWolf, Waterfox, Dia and Orion.
+
 - A screenshot whose page has a long address keeps the band above it
   short: two lines of the address and a note that it is whole below the
   picture. There, a second band holds the date and time, where the time
