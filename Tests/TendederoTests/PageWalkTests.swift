@@ -175,6 +175,70 @@ final class PageWalkTests: XCTestCase {
     }
 
     @MainActor
+    func testWhatSticksIsLookedForBesideTheViewsAroundEachButTheFirst() async {
+        // Each view but the first is given to be cleaned of what stuck
+        // beside the page, with the views before and after it as they were
+        // taken and how far the page moved; the last keeps its foot, where a
+        // chat button sits. Its strip is taken from what comes back.
+        let page = Page(length: 9000)
+        var calls: [(view: Page.Shot, around: PageWalk<Page.Shot>.Around, rows: Range<Int>)] = []
+        let marker = [UInt8](repeating: 0, count: PageStitch.samples)
+        var surface = page.surface()
+        surface.unstick = { view, around, rows in
+            calls.append((view: view, around: around, rows: rows))
+            var cleaned = view
+            cleaned[0] = marker
+            return cleaned
+        }
+        let walk = PageWalk<Page.Shot>(scale: Double(page.scale), windowHeight: Double(page.window / page.scale))
+        let result = await walk.run(surface)
+        XCTAssertEqual(result.end, .bottom)
+        XCTAssertEqual(result.moved, page.maxOffset)
+        XCTAssertTrue(page.joined == page.whole)
+
+        let strips = page.strips
+        XCTAssertGreaterThanOrEqual(strips.count, 4)
+        XCTAssertEqual(calls.count, strips.count - 1)
+        guard strips.count >= 2, calls.count == strips.count - 1 else { return }
+        // The first view keeps all it shows; the others are cleaned.
+        XCTAssertFalse(strips[0].shot[0] == marker)
+        // Whether `b` shows the page `shift` rows farther down than `a`.
+        let toolbar = page.toolbar, window = page.window
+        func follows(_ a: Page.Shot, _ b: Page.Shot, by shift: Int) -> Bool {
+            guard shift > 0, shift < window - toolbar else { return false }
+            return Array(a[(toolbar + shift)..<window]) == Array(b[toolbar..<(window - shift)])
+        }
+        for (i, call) in calls.enumerated() {
+            let strip = strips[i + 1]
+            XCTAssertEqual(call.rows, strip.rows)
+            // The toolbar is a bar that stays, never part of the page.
+            XCTAssertGreaterThanOrEqual(call.around.bars.top, toolbar)
+            XCTAssertTrue(strip.shot[0] == marker && Array(strip.shot.dropFirst()) == Array(call.view.dropFirst()))
+            guard let previous = call.around.previous else {
+                XCTFail("No view before view \(i + 1)")
+                continue
+            }
+            XCTAssertTrue(previous.picture == (i == 0 ? strips[0].shot : calls[i - 1].view))
+            XCTAssertTrue(follows(previous.picture, call.view, by: previous.shift))
+            if i < calls.count - 1 {
+                XCTAssertEqual(call.around.foot, 0)
+                guard let next = call.around.next else {
+                    XCTFail("No view after view \(i + 1)")
+                    continue
+                }
+                XCTAssertTrue(next.picture == calls[i + 1].view)
+                XCTAssertEqual(next.shift, calls[i + 1].around.previous?.shift)
+                XCTAssertTrue(follows(call.view, next.picture, by: next.shift))
+            } else {
+                XCTAssertNil(call.around.next)
+                XCTAssertEqual(call.around.foot, 120 * page.scale)
+            }
+        }
+        // The moves from each view to the next add up to the whole walk.
+        XCTAssertEqual(calls.compactMap { $0.around.previous?.shift }.reduce(0, +), result.moved)
+    }
+
+    @MainActor
     func testPicturesThatLoadLateStillReachTheBottom() async {
         let page = Page(length: 24_000)
         // Every few screens a picture, grey until 900 ms after it came into view.

@@ -153,6 +153,8 @@ final class FullPage {
                 return Self.save(joined, part: number, stamp: stamp, from: frame)
             })
         }
+        // The parts that stuck in the view cleaned last.
+        var held: [StuckParts.Part] = []
         var walk = PageWalk<CGImage>(scale: Double(scale), windowHeight: Double(target.frame.height))
         walk.settle = Self.settle
         walk.maxLength = Self.maxLength
@@ -170,7 +172,21 @@ final class FullPage {
                 height += piece.height
             },
             mark: { measure?.mark() },
-            measured: { measure?.measured() }))
+            measured: { measure?.measured() },
+            // What sticks beside the page while it scrolls, like a column of
+            // filters, shows once, where it first was, away from the main
+            // thread; what stuck in one view is followed into the next,
+            // should it let go of its place there.
+            unstick: { view, around, rows in
+                let previous = around.previous, next = around.next, foot = around.foot, bars = around.bars
+                let before = held
+                let cleaned = await Task.detached(priority: .userInitiated) {
+                    PageStitch.unstuck(view, previous: previous, next: next, rows: rows, foot: foot, bars: bars,
+                                       held: before)
+                }.value
+                held = cleaned.parts
+                return cleaned.image
+            }))
         close()
         var parts: [URL] = []
         for task in saving {
